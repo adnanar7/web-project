@@ -1,0 +1,165 @@
+import { createRoot } from 'react-dom/client'
+import { useEffect, useState } from 'react'
+import { Link, BrowserRouter, Route, Routes, Navigate, Outlet } from 'react-router-dom'
+import { ArrowUpRight, CheckCircle2 } from 'lucide-react'
+import { Title, SignInLink } from './common.jsx'
+import { Logo, Header } from './authUI.jsx'
+import { Auth } from './login.jsx'
+import { Settings, Profile } from './account.jsx'
+import { Portfolio, Entry } from './portfolio.jsx'
+import { Board } from './taskUI.jsx'
+import { Task, Posted } from './tasks.jsx'
+import { Editor } from './taskForm.jsx'
+import { Submissions, Submission } from './submissions.jsx'
+import { Admin, Users } from './admin.jsx'
+import { Reports } from './reports.jsx'
+import { checkAuth } from './authService.js'
+import { Session, useSession } from './hooks.jsx'
+import '@fontsource-variable/dm-sans/index.css'
+import '@fontsource-variable/manrope/index.css'
+import '../css/index.css'
+
+function How() {
+  return (
+    <div className="stack">
+      <Title title="How ProofOfWork works" />
+      <div className="cards">
+        {[
+          [
+            'Claim a task',
+            'Pick a project that matches your skills and schedule. You can have up to three active claims.',
+          ],
+          [
+            'Share your work',
+            'Submit a link before the deadline. A verified poster reviews it and can ask for up to two revisions.',
+          ],
+          [
+            'Build your portfolio',
+            'Approved work earns a rating and a verified entry. Choose what to show and share your portfolio link.',
+          ],
+        ].map(([title, text], i) => (
+          <div className="panel stack" key={title}>
+            <span className="avatar">{i + 1}</span>
+            <h2>{title}</h2>
+            <p>{text}</p>
+          </div>
+        ))}
+      </div>
+      <div className="panel stack">
+        <h2>Have a project for a student?</h2>
+        <p>
+          Register as a poster. Once an admin verifies your organization, publish a task of 1–40
+          hours for up to five students.
+        </p>
+        <Link className="btn" to="/register?role=poster">
+          Register as a poster <ArrowUpRight />
+        </Link>
+      </div>
+    </div>
+  )
+}
+
+function Protected({ role }) {
+  const { me } = useSession()
+  if (!me)
+    return (
+      <div className="panel center">
+        <SignInLink>Log in to continue</SignInLink>
+      </div>
+    )
+  if (role && me.role !== role) return <Navigate to="/" replace />
+  return <Outlet />
+}
+
+function App() {
+  const [me, setMe] = useState()
+  const [toast, notify] = useState('')
+  const [saved, setSaved] = useState(() => JSON.parse(localStorage.getItem('pow-saved') || '[]'))
+  useEffect(() => {
+    checkAuth().then(setMe)
+    function expired() {
+      setMe(null)
+      notify('Session expired. Please log in again.')
+    }
+    window.addEventListener('session-expired', expired)
+    return () => window.removeEventListener('session-expired', expired)
+  }, [])
+  useEffect(() => {
+    if (toast) {
+      const t = setTimeout(() => notify(''), 2800)
+      return () => clearTimeout(t)
+    }
+  }, [toast])
+  function toggle(id) {
+    const next = saved.includes(id) ? saved.filter((v) => v !== id) : [id, ...saved].slice(0, 50)
+    localStorage.setItem('pow-saved', JSON.stringify(next))
+    setSaved(next)
+  }
+  if (me === undefined) return <div className="center">Loading…</div>
+  return (
+    <Session.Provider value={{ me, setMe, notify, saved, toggle }}>
+      <Header />
+      <main className="wrap">
+        <Routes>
+          <Route path="/" element={<Board />} />
+          <Route path="/saved" element={<Board bookmarks />} />
+          <Route path="/how" element={<How />} />
+          <Route path="/login" element={<Auth />} />
+          <Route path="/register" element={<Auth register />} />
+          <Route path="/tasks/:id" element={<Task />} />
+          <Route path="/users/:username" element={<Profile />} />
+          <Route path="/portfolio/:username" element={<Portfolio />} />
+          <Route path="/entries/:id" element={<Entry />} />
+          <Route element={<Protected />}>
+            <Route path="/settings" element={<Settings />} />
+            <Route path="/reports" element={<Reports />} />
+            <Route path="/submissions/:id" element={<Submission />} />
+          </Route>
+
+          <Route element={<Protected role="student" />}>
+            <Route path="/submissions" element={<Submissions />} />
+          </Route>
+
+          <Route element={<Protected role="poster" />}>
+            <Route path="/tasks/new" element={<Editor />} />
+            <Route path="/tasks/:id/edit" element={<Editor />} />
+            <Route path="/posted" element={<Posted />} />
+          </Route>
+
+          <Route element={<Protected role="admin" />}>
+            <Route path="/admin" element={<Admin />} />
+            <Route path="/admin/users" element={<Users />} />
+            <Route path="/admin/reports" element={<Reports admin />} />
+          </Route>
+
+          <Route
+            path="*"
+            element={
+              <div className="panel center">
+                Page not found.{' '}
+                <Link className="textlink" to="/">
+                  Browse tasks
+                </Link>
+              </div>
+            }
+          />
+        </Routes>
+      </main>
+      <footer className="wrap between">
+        <Logo />
+        <Link to="/how">How it works</Link>
+      </footer>
+      {toast && (
+        <div className="toast" role="status">
+          <CheckCircle2 />
+          {toast}
+        </div>
+      )}
+    </Session.Provider>
+  )
+}
+createRoot(document.getElementById('root')).render(
+  <BrowserRouter>
+    <App />
+  </BrowserRouter>,
+)

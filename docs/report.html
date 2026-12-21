@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>ProofOfWork · CSC336 project report</title>
+<style>
+@page{size:A4;margin:0}
+*{box-sizing:border-box}
+body{margin:0;background:#edf0f6;color:#16192a;font-family:"Segoe UI",Arial,sans-serif;font-size:14px;line-height:1.48}
+section{background:white;padding:14mm 15mm 16mm;width:210mm;height:296.8mm;margin:10px auto;break-after:page;position:relative}
+section:last-child{break-after:auto}
+@media print{section{margin:0}}
+header,footer{display:flex;align-items:center;justify-content:space-between;font-weight:600;letter-spacing:.3px;font-size:12px;color:#4d5978}
+header{margin-bottom:24px}header b{font-size:16px;color:#1e45fb;letter-spacing:-.6px}
+footer{position:absolute;bottom:10mm;left:15mm;right:15mm;border-top:1px solid #dbe0ef;padding-top:8px}
+h1,h2,h3,p{margin:0 0 13px}h1{font-size:57px;line-height:1.1;letter-spacing:-3px}h2{font-size:32px;line-height:1.2;letter-spacing:-1px}h3{margin-top:19px;font-size:18px;color:#1e45fb;letter-spacing:-.4px}
+.hero{background:#1e45fb;color:white;border-radius:18px;padding:32px;margin:0 0 22px}.hero p{margin:0;color:#cdf22b;font-size:21px;font-weight:600}
+img{width:100%;border:1px solid #dfe3ef;border-radius:10px;display:block}
+figcaption{font-size:12px;color:#57637f;margin:7px 0 15px}a{color:#1e45fb}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+td{padding:6px 7px;vertical-align:top;border-bottom:1px solid #dfe4f0}td:first-child{width:29%;color:#183389;font-weight:600}td:nth-child(2){width:22%}
+tr:nth-child(odd){background:#f5f7fd}code{font:600 11.6px Consolas,monospace}
+.note{background:#edf1ff;border-left:4px solid #1e45fb;padding:14px 18px;border-radius:5px;margin:15px 0}
+.flow{display:flex;align-items:center;justify-content:space-between;margin:20px 0;font-size:13px;font-weight:600}
+.flow span{background:#1e45fb;color:#fff;padding:12px 14px;border-radius:8px}.flow span:last-child{color:#16192a;background:#cdf22b}
+.compact h3{margin:12px 0 4px}.compact p{font-size:13.4px;margin-bottom:8px}
+.two{display:grid;grid-template-columns:1fr 200px;gap:24px;align-items:start}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.inline{background:#f1f4fb;border-radius:10px;padding:13px 15px}.inline b{display:block;color:#1737c7;margin-bottom:5px}
+section:nth-of-type(5) td{padding:4px 7px}
+section:nth-of-type(5) h3{margin:13px 0 9px}
+section:nth-of-type(7) img{width:86%;margin:auto}
+section:nth-of-type(6) img{width:88%!important}
+</style></head>
+<body>
+<section>
+<div class="hero"><h1>ProofOfWork</h1><p>A micro-internship platform for students</p></div>
+<p><b>CSC336 · Web Technologies · FA26</b> &nbsp; / &nbsp; BAI 5A &nbsp; / &nbsp; COMSATS University Islamabad</p>
+<div id="team"></div>
+<img src="screens/board.png"><figcaption>Figure 1. The public task board shows deadlines, required skills, estimated effort and remaining places.</figcaption>
+<h3>Project scope</h3>
+<p>Students need evidence of their skills before they can compete for internships. ProofOfWork lets a student complete a short project for an organization and share a record of the poster’s assessment. Each approval creates a portfolio entry tied to one submission.</p>
+<p>Organizations can publish briefs, review work and request revisions. Students can choose which approved projects appear publicly. Administrators verify posters and investigate reports.</p>
+<p><b>Source repository</b> &nbsp; <a href="https://github.com/adnanar7/web-project">github.com/adnanar7/web-project</a></p>
+</section>
+<section>
+<h2>Services and architecture</h2>
+<div class="flow"><span>React SPA</span> → <span>Fetch / JSON</span> → <span>Express API</span> → <span>Mongoose</span> → <span>MongoDB</span></div>
+<p>React Router maps URLs to screens. Components receive data through props and session context. Hooks manage forms, loading, paging and errors. Vite builds the app, and Tailwind CSS and custom styles provide responsive layouts. Blue (#1E45FB) identifies primary actions. Lime (#CDF22B) highlights the search button and verification artwork.</p>
+<div class="note"><b>Stack selection.</b> This implementation follows the Assignment 03 ProofOfWork design and the Express and Mongoose labs. The lab terminal handout specifies FastAPI and PostgreSQL. Those two technologies are outside this implementation.</div>
+<div class="two"><div>
+<h3>Guests and students</h3>
+<p>Visitors can search by topic or skill, compare available tasks, save up to 50 task IDs in the browser and inspect public portfolios. Registered students can claim work, submit a link and manage entry visibility.</p>
+<h3>Posters</h3>
+<p>Organizations need admin verification to create and edit briefs. They can close tasks to new claims, remove unclaimed work and review submissions for their own tasks.</p>
+<h3>Administrators</h3>
+<p>Seeded admins can review accounts, grant or revoke verification, investigate reports and remove tasks. Statistics track moderation demand and approval rates.</p>
+<h3>Scope boundaries</h3>
+<p>Delivery uses links. Payments, file hosting, email, social login, chat, automated grading, plagiarism detection and native mobile clients are excluded.</p>
+</div><div><img src="screens/mobile.png"><figcaption>Figure 2. Phone view at 390 px.</figcaption></div></div>
+</section>
+<section class="compact">
+<h2>MongoDB data design</h2>
+<p>Each collection uses ObjectId primary keys and Date timestamps for creation and updates. References point to independent records. The diagram shows the key cardinalities.</p>
+<svg viewBox="0 0 660 205" width="100%" xmlns="http://www.w3.org/2000/svg">
+<g fill="#eef2ff" stroke="#bac7ff"><rect x="2" y="7" width="153" height="64" rx="10"/><rect x="233" y="7" width="159" height="64" rx="10"/><rect x="473" y="7" width="185" height="64" rx="10"/><rect x="2" y="132" width="153" height="64" rx="10"/><rect x="473" y="132" width="185" height="64" rx="10" fill="#eaff98"/></g>
+<g stroke="#1e45fb" fill="none" stroke-width="2"><path d="M155 39H233M392 39H473M77 71V132M566 71V132M312 71V165H155M155 58L190 95H441L473 58"/></g>
+<g font-size="14" text-anchor="middle" fill="#152259" font-weight="600"><text x="78" y="32">users</text><text x="312" y="32">tasks</text><text x="565" y="32">submissions</text><text x="78" y="158">reports</text><text x="565" y="158">portfolioentries</text></g>
+<g font-size="12" text-anchor="middle" fill="#394976"><text x="78" y="53">email · username</text><text x="312" y="53">poster · status</text><text x="565" y="53">task + student</text><text x="78" y="178">reporter · target</text><text x="565" y="178">unique submission</text><text x="194" y="30">1 to many</text><text x="432" y="30">1 to many</text><text x="41" y="108">1 to many</text><text x="610" y="107">1 to 0 or 1</text><text x="228" y="155">1 to many</text><text x="397" y="88">student · 1 to many</text></g></svg>
+<h3>01 &nbsp; users</h3><p>Strings store name, username, email, password hash, role, bio, institution and organization. Skills are an array of up to 15 strings. Boolean flags control verification and activity. A numeric session version invalidates old tokens. Unique indexes enforce one email and username per user.</p>
+<h3>02 &nbsp; tasks</h3><p>Each task references a poster. Strings store title (5–100), brief (20–2,000), category and state. Skills are an array of up to eight strings. Estimated hours (1–40), capacity (1–5) and occupied slots are numbers. Deadline is a future date at creation. Indexes cover status with deadline, poster with status, and category.</p>
+<h3>03 &nbsp; submissions</h3><p>A unique student and task pair stores one claim. Status, work URL, note and feedback are strings. Dates track claim, delivery and review. Rating (1–5) and revision count (0–2) are numbers. Compound indexes support task and student queues by status.</p>
+<h3>04 &nbsp; portfolioentries</h3><p>The entry references student, poster, task and a unique submission. It copies title, category, organization, skill strings, estimated hours, rating and feedback on approval. A Boolean flag controls visibility. Indexing student and approval date supports recent-first pages.</p>
+<h3>05 &nbsp; reports</h3><p>Reporter and moderator reference users. Exactly one target references a user or a task. Reason, details, status and resolution note are strings. A resolution date records the decision. Partial unique indexes prevent duplicate pending reports per reporter and target.</p>
+<div class="note">Soft deletion preserves history. Removing a task withdraws active submissions in the same transaction. Approved snapshots remain readable. An inactive student’s portfolio is unavailable.</div>
+</section>
+<section>
+<h2>REST design &nbsp; / &nbsp; 01</h2>
+<p>Each module below mounts under <code>/api/v1</code>. Combine the prefix, module and row path. For example, a student claims a slot with <code>POST /api/v1/tasks/:id/claim</code>.</p>
+<h3>/auth</h3><table><tr><td><code>POST /register</code></td><td>Guest</td><td>Create student or poster and start a session</td></tr>
+<tr><td><code>POST /login</code></td><td>Guest</td><td>Check email and password, then set a JWT cookie</td></tr>
+<tr><td><code>POST /logout</code></td><td>Signed in</td><td>Clear the browser cookie</td></tr>
+<tr><td><code>GET /me</code></td><td>Signed in</td><td>Read own private profile</td></tr>
+<tr><td><code>PATCH /change-password</code></td><td>Signed in</td><td>Check current password and replace session</td></tr></table>
+<h3>/users</h3><table><tr><td><code>GET /:username</code></td><td>Public</td><td>Read an active public profile without email</td></tr>
+<tr><td><code>PUT /me</code></td><td>Signed in</td><td>Update editable profile fields</td></tr>
+<tr><td><code>DELETE /me</code></td><td>Student / poster</td><td>Deactivate own account</td></tr></table>
+<h3>/tasks</h3><table><tr><td><code>GET /</code></td><td>Public</td><td>Find open, unexpired tasks with available slots</td></tr>
+<tr><td><code>GET /mine</code></td><td>Poster</td><td>List own tasks in every state</td></tr>
+<tr><td><code>GET /:id</code></td><td>Public</td><td>Read task and poster summary</td></tr>
+<tr><td><code>POST /</code></td><td>Verified poster</td><td>Publish a new open task</td></tr>
+<tr><td><code>PUT /:id</code></td><td>Verified owner</td><td>Edit brief, restrict changes after claims</td></tr>
+<tr><td><code>PATCH /:id/close</code></td><td>Owner</td><td>Stop accepting new claims</td></tr>
+<tr><td><code>DELETE /:id</code></td><td>Owner</td><td>Remove a task with no occupied slots</td></tr>
+<tr><td><code>POST /:id/claim</code></td><td>Student</td><td>Reserve a slot or reactivate a withdrawn claim</td></tr>
+<tr><td><code>GET /:id/submissions</code></td><td>Owner</td><td>Read the task’s submission queue</td></tr></table>
+<h3>Task search</h3>
+<p><code>GET /api/v1/tasks?skills=React,Figma&amp;maxHours=10&amp;sort=deadline</code> returns open, unexpired tasks matching either skill. Other filters include search, category and minHours. Sorting supports newest, hours and deadline. Lists default to page 1 and limit 10, with a maximum of 50.</p>
+</section>
+<section>
+<h2>REST design &nbsp; / &nbsp; 02</h2>
+<h3>/submissions</h3><table><tr><td><code>GET /mine</code></td><td>Student</td><td>Read own claims and submissions by status</td></tr>
+<tr><td><code>GET /:id</code></td><td>Participants / admin</td><td>Read work and review details</td></tr>
+<tr><td><code>PATCH /:id/submit</code></td><td>Student owner</td><td>Deliver work or resubmit a revision</td></tr>
+<tr><td><code>PATCH /:id/withdraw</code></td><td>Student owner</td><td>Withdraw an active claim and release the slot</td></tr>
+<tr><td><code>PATCH /:id/review</code></td><td>Posting owner</td><td>Approve, request changes or reject</td></tr></table>
+<h3>/portfolios</h3><table><tr><td><code>GET /entries/:id</code></td><td>Public / owner</td><td>Read a visible entry or own hidden entry</td></tr>
+<tr><td><code>PATCH /entries/:id/visibility</code></td><td>Student owner</td><td>Update the isPublic flag</td></tr>
+<tr><td><code>GET /:username</code></td><td>Public / owner</td><td>Read profile, visible entries and summaries</td></tr></table>
+<h3>/reports</h3><table><tr><td><code>POST /</code></td><td>Signed in</td><td>Report one other user or one task</td></tr>
+<tr><td><code>GET /mine</code></td><td>Signed in</td><td>Track own reports and resolutions</td></tr></table>
+<h3>/admin</h3><table><tr><td><code>GET /stats</code></td><td>Admin</td><td>Summarize users, tasks and approval rate</td></tr>
+<tr><td><code>GET /users</code></td><td>Admin</td><td>Filter by role, verification, activity and search</td></tr>
+<tr><td><code>PATCH /users/:id/verify</code></td><td>Admin</td><td>Grant or revoke poster verification</td></tr>
+<tr><td><code>PATCH /users/:id/status</code></td><td>Admin</td><td>Activate or deactivate a non-admin</td></tr>
+<tr><td><code>GET /reports</code></td><td>Admin</td><td>List reports by status</td></tr>
+<tr><td><code>PATCH /reports/:id</code></td><td>Admin</td><td>Resolve or dismiss and record moderator action</td></tr>
+<tr><td><code>DELETE /tasks/:id</code></td><td>Admin</td><td>Remove a task and withdraw active submissions</td></tr></table>
+<h3>Response contract</h3>
+<p>Successful responses contain <code>success</code> and <code>data</code>. List metadata includes total, page, limit and pages. Failures return <code>success: false</code>, a message under <code>error</code> and optional field details.</p>
+<p>Reads and updates return 200. Creation returns 201. Errors use 400 for invalid input, 401 for missing or expired credentials, 403 for denied access, 404 for absent resources, 409 for state conflicts, 429 for throttling and 500 for unexpected failures.</p>
+</section>
+<section>
+<h2>Publishing and claiming</h2>
+<img style="width:78%;margin:auto" src="screens/publish.png"><figcaption>Figure 3. A verified poster prepares a six-hour development task with one available place.</figcaption>
+<div class="split"><div class="inline"><b>Protecting the last slot</b>A transaction serializes claims per student, checks the three-active-claim limit and conditionally increments the task counter. A concurrent claimant receives a conflict when capacity runs out.</div>
+<div class="inline"><b>Closing and reopening</b>The last claim fills the task. Withdrawal or rejection frees capacity and can reopen a filled task. A manual closure stops new claims. The deadline also ends submissions.</div></div>
+<h3>Edits and retries</h3><p>While a task has occupied slots, only its title and description may change. Reclaiming after withdrawal reuses the original record. A rejected or approved submission is final.</p>
+</section>
+<section>
+<h2>Delivery and review</h2>
+<img src="screens/submit.png"><figcaption>Figure 4. The student shares an HTTP or HTTPS link and an optional note before the deadline.</figcaption>
+<img src="screens/review.png"><figcaption>Figure 5. The task owner reviews the submission. Approval needs a rating. Rejection and revision require feedback. A student can resubmit after each of two revision requests.</figcaption>
+</section>
+<section>
+<h2>Verified work</h2>
+<img src="screens/portfolio.png"><figcaption>Figure 6. The public portfolio aggregates visible entries, estimated hours, ratings and frequent skills.</figcaption>
+<h3>Atomic approval</h3>
+<p>The API checks that the caller owns the task and the submission is awaiting review. It writes the approved state and snapshot inside a single MongoDB transaction. If either write fails, neither change commits. The submission reference is unique.</p>
+<h3>Visibility and sharing</h3>
+<p>Portfolio owners can hide or restore an entry. The public route and individual entry URL both respect visibility. Owners can see their hidden entries, including them in their private totals. A guest requesting a hidden entry receives 404.</p>
+<div class="note"><b>Example.</b> In Figure 6, the portfolio shows three tasks estimated at six, five and eight hours. The total is 19 hours. The ratings of four, five and five average to 4.67. The hours come from posted estimates.</div>
+</section>
+<section class="compact">
+<h2>Moderation and verification</h2>
+<img src="screens/admin.png"><figcaption>Figure 7. The admin dashboard groups accounts, tasks and submissions by their current states.</figcaption>
+<h3>Account and report decisions</h3>
+<p>Admins can verify active posters and deactivate non-admin accounts. The report queue supports dismissal or resolution, an optional note and a matching action. Approval rate divides approvals by approvals plus rejections. Pending reviews are excluded.</p>
+<h3>Request controls</h3>
+<p>Helmet supplies API headers. An origin allow-list supports credentialed requests. JSON bodies are capped at 10 KB. Input handling rejects MongoDB operator keys, strips markup and checks values against Zod schemas. Authentication uses bcrypt with ten rounds and one-hour JWTs in HTTP-only, SameSite Strict cookies or a Bearer header. Protected routes reload the user, then enforce role and ownership.</p>
+<p>Per IP, the API allows 100 requests in 15 minutes, five login attempts in ten minutes and ten registrations per hour. Reports are capped at ten per user per hour.</p>
+<h3>Verification</h3>
+<p>Node integration tests exercise authorization, validation, concurrent claims, revisions, privacy and moderation on an isolated replica set. A Chrome test publishes a task, submits a link, approves the work, checks public visibility before and after hiding the entry, and dismisses a report.</p>
+</section>
+<script>document.querySelectorAll('section').forEach((s,i)=>{s.insertAdjacentHTML('afterbegin','<header><b>ProofOfWork</b><span>CSC336 &nbsp; / &nbsp; WEB TECHNOLOGIES &nbsp; / &nbsp; FA26</span></header>');s.insertAdjacentHTML('beforeend','<footer><span>COMSATS University Islamabad &nbsp; · &nbsp; BAI 5A</span><span>0'+(i+1)+' &nbsp; / &nbsp; 09</span></footer>')})</script>
+</body></html>
