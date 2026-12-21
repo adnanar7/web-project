@@ -1,11 +1,22 @@
 import { useState } from 'react'
-import { Link, useLocation, useSearchParams } from 'react-router-dom'
-import { ArrowUpRight, BadgeCheck, ChevronDown, Search, SlidersHorizontal } from 'lucide-react'
-import { categories, date, Field, label, Options, Pager, Rating, State } from './common.jsx'
-import { useData } from './hooks.jsx'
+import { Link, useLocation } from 'react-router-dom'
+import { ArrowUpRight, BadgeCheck, ChevronDown, SlidersHorizontal } from 'lucide-react'
+import {
+  categories,
+  date,
+  Field,
+  label,
+  Options,
+  Pager,
+  Rating,
+  SearchForm,
+  State,
+} from './common.jsx'
+import { useData, useFilters } from './hooks.jsx'
 import { getTalentFeed } from './portfolioService.js'
+import { RecruitActions, useShortlist } from './recruitment.jsx'
 
-function ProjectPost({ entry, filterSkill }) {
+function ProjectPost({ entry, filterSkill, shortlist }) {
   const { student } = entry
   const portfolio = '/portfolio/' + student.username
   const project = '/entries/' + entry._id
@@ -59,6 +70,7 @@ function ProjectPost({ entry, filterSkill }) {
         </div>
       )}
       {entry.posterFeedback && <blockquote>“{entry.posterFeedback}”</blockquote>}
+      <RecruitActions student={student} shortlist={shortlist} />
       <div className="between cardfoot">
         <Link className="textlink" to={project}>
           View project <ArrowUpRight />
@@ -125,23 +137,15 @@ function Filters({ params, apply, clear }) {
 }
 
 export function Discover() {
-  const [params, setParams] = useSearchParams()
+  const shortlist = useShortlist()
+  const { params, applyFilters, clearFilters } = useFilters()
   const location = useLocation()
   const query = new URLSearchParams(params)
   query.set('limit', 6)
   const result = useData(getTalentFeed, query.toString())
   function apply(changes) {
-    const next = new URLSearchParams(params)
-    next.delete('page')
-    for (const [key, value] of Object.entries(changes)) {
-      if (value) next.set(key, value)
-      else next.delete(key)
-    }
-    setParams(next)
+    applyFilters(changes)
     window.scrollTo(0, 0)
-  }
-  function clear() {
-    setParams({})
   }
   return (
     <div className="stack discover" key={location.key}>
@@ -152,28 +156,15 @@ export function Discover() {
           </h1>
           <p>Explore student work approved by organizations.</p>
         </div>
-        <form
-          className="search"
-          role="search"
-          onSubmit={(event) => {
-            event.preventDefault()
-            apply({ search: event.currentTarget.elements.search.value.trim() })
-          }}
-        >
-          <Search />
-          <input
-            name="search"
-            type="search"
-            maxLength={100}
-            aria-label="Search student projects"
-            placeholder="Name, @user or skill"
-            defaultValue={params.get('search') || ''}
-          />
-          <button>Search</button>
-        </form>
+        <SearchForm
+          label="Search student projects"
+          placeholder="Name, @user or skill"
+          value={params.get('search') || ''}
+          onSearch={apply}
+        />
       </section>
       <div className="talent-layout">
-        <Filters params={params} apply={apply} clear={clear} />
+        <Filters params={params} apply={apply} clear={clearFilters} />
         <section className="stack talent-feed" aria-label="Student projects">
           <div className="between toolbar">
             <h2 aria-live="polite">Projects {result.meta && <span>{result.meta.total}</span>}</h2>
@@ -195,7 +186,7 @@ export function Discover() {
               <>
                 <span>No public projects found.</span>
                 {params.size > 0 && (
-                  <button className="textlink" onClick={clear}>
+                  <button className="textlink" onClick={clearFilters}>
                     Clear filters
                   </button>
                 )}
@@ -206,6 +197,7 @@ export function Discover() {
               entries.map((entry) => (
                 <ProjectPost
                   key={entry._id}
+                  shortlist={shortlist}
                   entry={entry}
                   filterSkill={(skill) => apply({ skill })}
                 />

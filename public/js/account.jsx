@@ -10,21 +10,32 @@ export function Settings() {
   const { me, setMe, notify } = useSession()
   const navigate = useNavigate()
   const action = useAction()
+
+  async function saveProfile(fields) {
+    fields.skills = tags(fields.skills)
+    const { data } = await updateProfile(fields)
+    setMe(data)
+    notify('Profile updated')
+  }
+
+  async function savePassword(fields) {
+    await changePassword(fields)
+    notify('Password updated')
+    navigate('/')
+  }
+
+  async function handleDeactivate() {
+    if (!confirm('Deactivate your account and log out?')) return
+    await deactivateAccount()
+    setMe(null)
+    navigate('/')
+  }
+
   return (
     <div className="stack">
       <Title title="My profile" />
       <div className="columns">
-        <Form
-          className="panel"
-          onSave={async (fields) => {
-            const { data } = await updateProfile({
-              ...fields,
-              skills: tags(fields.skills),
-            })
-            setMe(data)
-            notify('Profile updated')
-          }}
-        >
+        <Form className="panel" onSave={saveProfile}>
           <h2>@{me.username}</h2>
           <p>
             {me.email} · {label(me.role)}
@@ -37,7 +48,7 @@ export function Settings() {
             minLength={2}
             maxLength={60}
           />
-          {me.role === 'poster' ? (
+          {['poster', 'recruiter'].includes(me.role) ? (
             <Field
               label="Organization"
               required
@@ -70,15 +81,7 @@ export function Settings() {
           />
         </Form>
         <div className="stack">
-          <Form
-            className="panel"
-            submit="Change password"
-            onSave={async (fields) => {
-              await changePassword(fields)
-              notify('Password updated')
-              navigate('/')
-            }}
-          >
+          <Form className="panel" submit="Change password" onSave={savePassword}>
             <h2>Account security</h2>
             <Field required type="password" label="Current password" name="currentPassword" />
             <Field required type="password" label="New password" name="newPassword" {...strong} />
@@ -88,17 +91,7 @@ export function Settings() {
             <div className="panel stack">
               <p>Only an admin can reactivate your account.</p>
               {action.alert}
-              <button
-                className="danger"
-                onClick={() =>
-                  confirm('Deactivate your account and log out?') &&
-                  action.run(async () => {
-                    await deactivateAccount()
-                    setMe(null)
-                    navigate('/')
-                  })
-                }
-              >
+              <button className="danger" onClick={() => action.run(handleDeactivate)}>
                 Deactivate account
               </button>
             </div>
@@ -116,6 +109,7 @@ export function Identity({ user }) {
         <span className="avatar large">{user.name[0]}</span>
         <div>
           <h2>{user.role === 'poster' ? user.organization : user.name}</h2>
+          {user.role === 'recruiter' && <strong>{user.organization}</strong>}
           {user.headline && <strong>{user.headline}</strong>}
           <p>
             @{user.username} · {user.institution || label(user.role)}{' '}

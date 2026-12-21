@@ -1,6 +1,7 @@
 import { getDBConnection, disconnect, transaction } from '../db/db.js'
 import mongoose from 'mongoose'
 import { seed } from './data.js'
+import '../models/Invitation.js'
 try {
   await getDBConnection()
   const models = Object.values(mongoose.models)

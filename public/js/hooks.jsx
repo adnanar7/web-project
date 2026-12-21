@@ -1,17 +1,38 @@
+import { useSearchParams } from 'react-router-dom'
 import { createContext, useContext, useEffect, useState } from 'react'
 
 export const Session = createContext(null)
 export const useSession = () => useContext(Session)
 
-// Call a service again when its inputs change or the user asks for a refresh.
+// Keep filters in the URL so Back and bookmarked searches work on both lists.
+export function useFilters() {
+  const [params, setParams] = useSearchParams()
 
+  function applyFilters(changes) {
+    const next = new URLSearchParams(params)
+    next.delete('page') // A new search starts on page 1 unless a page was requested.
+    for (const [name, value] of Object.entries(changes)) {
+      if (value) next.set(name, value)
+      else next.delete(name)
+    }
+    setParams(next)
+  }
+
+  function clearFilters() {
+    setParams({})
+  }
+
+  return { params, applyFilters, clearFilters }
+}
+
+// Example: useData(getTask, id) runs getTask(id) again when the ID changes.
 export function useData(load, ...args) {
   const [version, setVersion] = useState(0)
   const [result, setResult] = useState({})
 
   useEffect(() => {
     let cancelled = false
-    async function init() {
+    async function loadData() {
       setResult({})
       if (!load) return
       try {
@@ -21,7 +42,7 @@ export function useData(load, ...args) {
         if (!cancelled) setResult({ error: err.message })
       }
     }
-    init()
+    loadData()
     // Ignore an old response if the user changed the filter or left this page.
     return () => {
       cancelled = true
@@ -37,12 +58,12 @@ export function useData(load, ...args) {
 export function useAction() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  async function run(fn) {
+  async function run(action) {
     if (busy) return
     setBusy(true)
     setError('')
     try {
-      await fn()
+      await action()
     } catch (e) {
       setError(e.message)
     } finally {

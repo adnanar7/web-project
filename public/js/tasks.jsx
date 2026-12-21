@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ChevronRight, ArrowUpRight, Plus } from 'lucide-react'
+import { ChevronRight, Plus } from 'lucide-react'
 import {
   label,
   date,
@@ -8,6 +8,8 @@ import {
   Pager,
   Title,
   Skills,
+  Form,
+  Field,
   Status,
   Organization,
   SignInLink,
@@ -18,7 +20,7 @@ import { Report } from './reports.jsx'
 import { removeTask } from './adminService.js'
 import { checkAuth } from './authService.js'
 import { useSession, useData, useAction } from './hooks.jsx'
-import { getTask, getMyTasks, closeTask, deleteTask, claimTask } from './taskService.js'
+import { getTask, getMyTasks, closeTask, deleteTask, applyForTask } from './taskService.js'
 
 export function Task() {
   const { id } = useParams()
@@ -32,28 +34,41 @@ function Details({ task, reload }) {
   const action = useAction()
   const owner = me?._id === task.poster._id
   const path = '/tasks/' + task._id
-  const submission = task.mySubmission?.status !== 'withdrawn' && task.mySubmission
-  async function handleClaim() {
-    const { data } = await claimTask(task._id)
-    notify('Task claimed')
+  const submission = task.mySubmission
+  const isStudent = me?.role === 'student'
+  const applied = submission && submission.status !== 'withdrawn'
+  const canApply = isStudent && !applied && task.status === 'open'
+
+  async function handleApply(fields) {
+    const { data } = await applyForTask(task._id, fields)
+    notify('Application sent')
     navigate('/submissions/' + data._id)
   }
-  function manage(kind) {
-    const closing = kind === 'close'
-    const admin = kind === 'remove'
-    let question = 'Delete this task?'
-    if (closing) question = 'Close this task to new claims?'
-    if (admin) question = 'Remove task and withdraw active submissions?'
-    if (!confirm(question)) return
-    action.run(async () => {
-      if (closing) await closeTask(task._id)
-      else if (admin) await removeTask(task._id)
-      else await deleteTask(task._id)
-      if (closing) reload()
-      else navigate(admin ? '/' : '/posted')
-      notify(closing ? 'Task closed' : 'Task removed')
-    })
+
+  async function handleClose() {
+    if (
+      !confirm('Close this task and end pending applications? Accepted students can still submit.')
+    )
+      return
+    await closeTask(task._id)
+    reload()
+    notify('Task closed')
   }
+
+  async function handleDelete() {
+    if (!confirm('Delete this task and close any pending applications?')) return
+    await deleteTask(task._id)
+    navigate('/posted')
+    notify('Task removed')
+  }
+
+  async function handleAdminRemoval() {
+    if (!confirm('Remove task and withdraw active submissions?')) return
+    await removeTask(task._id)
+    navigate('/')
+    notify('Task removed')
+  }
+
   return (
     <div className="stack">
       <Title
@@ -80,23 +95,26 @@ function Details({ task, reload }) {
           <h2>Task details</h2>
           <Facts task={task} />
           <p>Deadline · {new Date(task.deadline).toLocaleString()}</p>
-          {!me && task.status === 'open' && <SignInLink>Log in to claim</SignInLink>}
-          {me?.role === 'student' &&
-            (submission ? (
-              <Link className="btn" to={'/submissions/' + submission._id}>
-                View my submission
-              </Link>
-            ) : (
-              task.status === 'open' && (
-                <button
-                  className="btn"
-                  disabled={action.busy}
-                  onClick={() => action.run(handleClaim)}
-                >
-                  Claim task <ArrowUpRight />
-                </button>
-              )
-            ))}
+          {!me && task.status === 'open' && <SignInLink>Log in to apply</SignInLink>}
+          {isStudent && applied && (
+            <Link className="btn" to={'/submissions/' + submission._id}>
+              {['pending', 'declined', 'closed'].includes(submission.status)
+                ? 'View my application'
+                : 'View my work'}
+            </Link>
+          )}
+          {canApply && (
+            <Form submit="Apply for task" onSave={handleApply}>
+              <Field
+                as="textarea"
+                name="applicationMessage"
+                label="Message to poster (optional)"
+                placeholder="What makes you a good fit for this task?"
+                maxLength={500}
+              />
+              <p>The poster will review your application before you can start work.</p>
+            </Form>
+          )}
           {owner && (
             <div className="row">
               {task.status !== 'closed' && (
@@ -106,20 +124,20 @@ function Details({ task, reload }) {
                       Edit task
                     </Link>
                   )}
-                  <button className="btn light" onClick={() => manage('close')}>
+                  <button className="btn light" onClick={() => action.run(handleClose)}>
                     Close task
                   </button>
                 </>
               )}
               {!task.claimsCount && (
-                <button className="danger" onClick={() => manage('delete')}>
+                <button className="danger" onClick={() => action.run(handleDelete)}>
                   Delete task
                 </button>
               )}
             </div>
           )}
           {me?.role === 'admin' && (
-            <button className="danger" onClick={() => manage('remove')}>
+            <button className="danger" onClick={() => action.run(handleAdminRemoval)}>
               Remove task
             </button>
           )}
@@ -174,10 +192,13 @@ export function Posted() {
                   </p>
                 </div>
                 <div className="row">
+                  {t.pendingCount > 0 && (
+                    <span className="status pending">{t.pendingCount} pending</span>
+                  )}
                   <Status value={t.status} />
                   {t.status !== 'removed' && (
                     <span className="textlink">
-                      Submissions <ChevronRight />
+                      Applicants &amp; work <ChevronRight />
                     </span>
                   )}
                 </div>

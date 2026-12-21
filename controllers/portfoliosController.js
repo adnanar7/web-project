@@ -1,79 +1,106 @@
-import { z } from 'zod'
+import { talentFilters } from '../middleware/validators.js'
 import { User, profile } from '../models/User.js'
-import { categories, Task } from '../models/Task.js'
+import { Task } from '../models/Task.js'
 import { PortfolioEntry } from '../models/PortfolioEntry.js'
-import { check, escapeRegex, pageQuery } from '../middleware/http.js'
+import { check, escapeRegex, exactSkill, pageQuery, pageInfo } from '../middleware/http.js'
+
+// Only these fields can appear on Discover Talent.
+const publicFields = {
+  'student.name': 1,
+  'student.username': 1,
+  'student.headline': 1,
+  'student.institution': 1,
+  title: 1,
+  category: 1,
+  skillsDemonstrated: 1,
+  approvedAt: 1,
+  rating: 1,
+  hoursSpent: 1,
+  posterOrganization: 1,
+  posterFeedback: 1,
+}
+
+function projectFilter({ category, minRating, skill }) {
+  const filter = { isPublic: true }
+  if (category) filter.category = category
+  if (minRating) filter.rating = { $gte: minRating }
+  if (skill) filter.skillsDemonstrated = exactSkill(skill)
+  return filter
+}
+
+function studentFilter(search) {
+  const filter = { 'student.isActive': true, 'student.role': 'student' }
+  if (!search) return filter
+
+  // @username means an exact match. Other searches can match part of a word.
+  if (search.startsWith('@')) {
+    filter['student.username'] = search.slice(1).toLowerCase()
+  } else {
+    const pattern = new RegExp(escapeRegex(search), 'i')
+    filter.$or = [
+      { 'student.name': pattern },
+      { 'student.username': pattern },
+      { 'student.headline': pattern },
+      { title: pattern },
+      { skillsDemonstrated: pattern },
+      { posterOrganization: pattern },
+    ]
+  }
+  return filter
+}
 
 export async function getTalentFeed(req, res, next) {
   try {
-    const { page, limit, category, skill, minRating, search, sort } = pageQuery(req, {
-      category: z.enum(categories).optional(),
-      skill: z.string().trim().min(1).max(30).optional(),
-      minRating: z.coerce.number().int().min(1).max(5).optional(),
-      search: z.string().trim().max(100).optional(),
-      sort: z.enum(['recent', 'rating']).default('recent'),
-    })
-    const projects = { isPublic: true }
-    if (category) projects.category = category
-    if (minRating) projects.rating = { $gte: minRating }
-    if (skill) projects.skillsDemonstrated = new RegExp('^' + escapeRegex(skill) + '$', 'i')
-
-    const students = { 'student.isActive': true, 'student.role': 'student' }
-    if (search?.startsWith('@')) {
-      students['student.username'] = search.slice(1).toLowerCase()
-    } else if (search) {
-      const pattern = new RegExp(escapeRegex(search), 'i')
-      students.$or = [
-        'student.name',
-        'student.username',
-        'student.headline',
-        'title',
-        'skillsDemonstrated',
-        'posterOrganization',
-      ].map((field) => ({ [field]: pattern }))
-    }
-
+    const options = pageQuery(req, talentFilters)
+    const { page, limit } = options
+    const skip = (page - 1) * limit
     const newest = { approvedAt: -1, _id: -1 }
-    // Filter out inactive students before counting or paging. Only return public fields.
+    const sort = options.sort === 'rating' ? { rating: -1, ...newest } : newest
+
     const [feed] = await PortfolioEntry.aggregate([
-      { $match: projects },
-      { $sort: sort === 'rating' ? { rating: -1, ...newest } : newest },
+      { $match: projectFilter(options) },
+      { $sort: sort },
+      // Replace each student ID with the matching account before searching names.
       { $lookup: { from: 'users', localField: 'student', foreignField: '_id', as: 'student' } },
       { $unwind: '$student' },
-      { $match: students },
-      {
-        $project: {
-          'student.name': 1,
-          'student.username': 1,
-          'student.headline': 1,
-          'student.institution': 1,
-          title: 1,
-          category: 1,
-          skillsDemonstrated: 1,
-          approvedAt: 1,
-          rating: 1,
-          hoursSpent: 1,
-          posterOrganization: 1,
-          posterFeedback: 1,
-        },
-      },
+      { $match: studentFilter(options.search) },
+      { $project: publicFields },
+      // Both the page and total use the same set of visible projects.
       {
         $facet: {
-          data: [{ $skip: (page - 1) * limit }, { $limit: limit }],
+          data: [{ $skip: skip }, { $limit: limit }],
           counts: [{ $count: 'total' }],
         },
       },
     ])
     const total = feed.counts[0]?.total || 0
     res.set('Cache-Control', 'no-store')
-    res.json({
-      success: true,
-      data: feed.data,
-      meta: { page, limit, total, pages: Math.ceil(total / limit) },
-    })
+    res.json({ success: true, data: feed.data, meta: pageInfo(page, limit, total) })
   } catch (err) {
     next(err)
   }
+}
+
+// Read one entry at a time so totals cover every visible page.
+async function portfolioStats(filter) {
+  let total = 0
+  let totalHours = 0
+  let totalRating = 0
+  const skillCounts = new Map()
+  const work = PortfolioEntry.find(filter).select('hoursSpent rating skillsDemonstrated').lean()
+  for await (const entry of work) {
+    total++
+    totalHours += entry.hoursSpent
+    totalRating += entry.rating
+    for (const skill of entry.skillsDemonstrated) {
+      skillCounts.set(skill, (skillCounts.get(skill) || 0) + 1)
+    }
+  }
+  const topSkills = Array.from(skillCounts.keys())
+    .sort((a, b) => skillCounts.get(b) - skillCounts.get(a) || a.localeCompare(b))
+    .slice(0, 5)
+  const averageRating = total ? Number((totalRating / total).toFixed(2)) : 0
+  return { total, totalHours, averageRating, topSkills }
 }
 
 export async function getPortfolio(req, res, next) {
@@ -88,39 +115,16 @@ export async function getPortfolio(req, res, next) {
     const filter = { student: student._id }
     if (student.id !== req.user?.id) filter.isPublic = true
 
-    // Only this page is displayed. Totals include every entry the visitor may see.
     const entries = await PortfolioEntry.find(filter)
       .sort({ approvedAt: -1, _id: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
 
-    let total = 0
-    let totalHours = 0
-    let totalRating = 0
-    const skillCounts = new Map()
-    const work = PortfolioEntry.find(filter).select('hoursSpent rating skillsDemonstrated').lean()
-    for await (const entry of work) {
-      total++
-      totalHours += entry.hoursSpent
-      totalRating += entry.rating
-      for (const skill of entry.skillsDemonstrated) {
-        skillCounts.set(skill, (skillCounts.get(skill) || 0) + 1)
-      }
-    }
-    const topSkills = Array.from(skillCounts.keys())
-      .sort((a, b) => skillCounts.get(b) - skillCounts.get(a) || a.localeCompare(b))
-      .slice(0, 5)
-    const averageRating = total ? Number((totalRating / total).toFixed(2)) : 0
-    const stats = { total, totalHours, averageRating, topSkills }
+    const stats = await portfolioStats(filter)
     res.json({
       success: true,
       data: { profile: student, stats, entries },
-      meta: {
-        page,
-        limit,
-        total: stats.total,
-        pages: Math.ceil(stats.total / limit),
-      },
+      meta: pageInfo(page, limit, stats.total),
     })
   } catch (err) {
     next(err)

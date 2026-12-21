@@ -1,6 +1,7 @@
-import { z } from 'zod'
-import { Submission, active, states } from '../models/Submission.js'
-import { summary } from '../models/User.js'
+import { submissionFilters } from '../middleware/validators.js'
+import { Submission, active } from '../models/Submission.js'
+import { User, summary } from '../models/User.js'
+import { checkStudentLimit, closeExpiredTasks } from './tasksController.js'
 import { Task } from '../models/Task.js'
 import { PortfolioEntry, snapshot } from '../models/PortfolioEntry.js'
 import { transaction } from '../db/db.js'
@@ -8,18 +9,15 @@ import { check, list, pageQuery } from '../middleware/http.js'
 
 export async function getMySubmissions(req, res, next) {
   try {
-    const q = pageQuery(req, { status: z.enum(states).optional() })
-    await list(
-      res,
-      Submission.find({ student: req.user.id, ...(q.status ? { status: q.status } : {}) }).populate(
-        {
-          path: 'task',
-          populate: { path: 'poster', select: summary },
-        },
-      ),
-      q,
-      { updatedAt: -1 },
-    )
+    await closeExpiredTasks()
+    const options = pageQuery(req, submissionFilters)
+    const filter = { student: req.user.id }
+    if (options.status) filter.status = options.status
+    const submissions = Submission.find(filter).populate({
+      path: 'task',
+      populate: { path: 'poster', select: summary },
+    })
+    await list(res, submissions, options, { updatedAt: -1 })
   } catch (err) {
     next(err)
   }
@@ -37,12 +35,54 @@ async function getAuthorizedSubmission(req, session) {
 
 export async function getSubmission(req, res, next) {
   try {
+    await closeExpiredTasks()
     const { submission } = await getAuthorizedSubmission(req, null)
     await submission.populate([
-      { path: 'student', select: summary },
+      { path: 'student', select: summary + ' headline skills' },
       { path: 'task', populate: { path: 'poster', select: summary } },
     ])
     res.json({ success: true, data: submission })
+  } catch (err) {
+    next(err)
+  }
+}
+
+async function acceptApplicant(submission, task, session) {
+  check(task.status === 'open' && task.claimsCount < task.maxClaims, 409, 'No available slots')
+  // Concurrent acceptances for the same student must recheck the three-task limit.
+  const student = await User.findOneAndUpdate(
+    { _id: submission.student, isActive: true, role: 'student' },
+    { $inc: { __v: 1 } },
+    { session, timestamps: false },
+  )
+  check(student, 409, 'Student account is inactive')
+  await checkStudentLimit(student._id, session)
+
+  task.claimsCount++
+  if (task.claimsCount === task.maxClaims) task.status = 'filled'
+  await task.save({ session })
+  submission.status = 'claimed'
+  submission.claimedAt = new Date()
+}
+
+export async function decideApplication(req, res, next) {
+  try {
+    const result = await transaction(async (session) => {
+      const { submission, task } = await getAuthorizedSubmission(req, session)
+      check(submission.status === 'pending', 409, 'Application is no longer pending')
+      check(
+        ['open', 'filled'].includes(task.status) && task.deadline > Date.now(),
+        409,
+        'Applications are closed',
+      )
+      if (req.body.decision === 'accept') {
+        await acceptApplicant(submission, task, session)
+      } else {
+        submission.status = 'declined'
+      }
+      return submission.save({ session })
+    })
+    res.json({ success: true, data: result })
   } catch (err) {
     next(err)
   }
@@ -58,7 +98,10 @@ export async function submitWork(req, res, next) {
         'Work cannot be submitted at this stage',
       )
       check(task.deadline > Date.now() && task.status !== 'removed', 409, 'Deadline has passed')
-      Object.assign(submission, req.body, { status: 'submitted', submittedAt: new Date() })
+      submission.submissionLink = req.body.submissionLink
+      submission.note = req.body.note
+      submission.status = 'submitted'
+      submission.submittedAt = new Date()
       return submission.save({ session })
     })
     res.json({ success: true, data: result })
@@ -77,15 +120,23 @@ export async function withdrawClaim(req, res, next) {
   try {
     const result = await transaction(async (session) => {
       const { submission, task } = await getAuthorizedSubmission(req, session)
-      check(active.includes(submission.status), 409, 'Claim is no longer active')
+      const pending = submission.status === 'pending'
+      check(pending || active.includes(submission.status), 409, 'Cannot withdraw at this stage')
+      if (!pending) await releaseSlot(task, session)
       submission.status = 'withdrawn'
-      await releaseSlot(task, session)
       return submission.save({ session })
     })
     res.json({ success: true, data: result })
   } catch (err) {
     next(err)
   }
+}
+
+function requestRevision(submission, task) {
+  check(submission.revisionCount < 2, 409, 'Two revisions already requested')
+  check(task.deadline > Date.now(), 409, 'Deadline passed. Approve or reject the work.')
+  submission.status = 'revision_requested'
+  submission.revisionCount++
 }
 
 export async function reviewSubmission(req, res, next) {
@@ -101,12 +152,11 @@ export async function reviewSubmission(req, res, next) {
       if (decision === 'approve') {
         submission.status = 'approved'
         submission.rating = rating
-        entry = await new PortfolioEntry(snapshot(task, submission, req.user)).save({ session })
+        const details = snapshot(task, submission, req.user)
+        entry = new PortfolioEntry(details)
+        await entry.save({ session })
       } else if (decision === 'revise') {
-        check(submission.revisionCount < 2, 409, 'Two revisions already requested')
-        check(task.deadline > Date.now(), 409, 'Deadline passed. Approve or reject the work.')
-        submission.status = 'revision_requested'
-        submission.revisionCount++
+        requestRevision(submission, task)
       } else {
         submission.status = 'rejected'
         await releaseSlot(task, session)

@@ -9,6 +9,7 @@ import {
   Copy,
   Check,
   Star,
+  Search,
 } from 'lucide-react'
 import { useAction } from './hooks.jsx'
 
@@ -27,6 +28,9 @@ export const tags = (s) =>
     .filter(Boolean)
 export const categories = ['development', 'design', 'data', 'writing', 'research', 'other']
 export const statuses = [
+  'pending',
+  'declined',
+  'closed',
   'claimed',
   'submitted',
   'revision_requested',
@@ -34,6 +38,42 @@ export const statuses = [
   'rejected',
   'withdrawn',
 ]
+
+const workLabels = {
+  pending: 'Pending approval',
+  claimed: 'Accepted',
+  declined: 'Application rejected',
+  closed: 'Application closed',
+}
+
+export const workLabel = (value) => workLabels[value] || label(value)
+
+export function WorkStatus({ value }) {
+  return <span className={'status ' + value}>{workLabel(value)}</span>
+}
+
+export function SearchForm({ value, label, placeholder, onSearch }) {
+  function handleSearch(event) {
+    event.preventDefault()
+    const text = event.currentTarget.elements.search.value.trim()
+    onSearch({ search: text })
+  }
+
+  return (
+    <form className="search" role="search" key={value} onSubmit={handleSearch}>
+      <Search />
+      <input
+        name="search"
+        type="search"
+        aria-label={label}
+        maxLength={100}
+        placeholder={placeholder}
+        defaultValue={value}
+      />
+      <button>Search</button>
+    </form>
+  )
+}
 
 export function Form({
   onSave,
@@ -75,13 +115,13 @@ export function Field({ label: caption, children, as: Tag = 'input', ...props })
   )
 }
 
-export function Options({ values, empty }) {
+export function Options({ values, empty, format = label }) {
   return (
     <>
       {empty && <option value="">{empty}</option>}
       {values.map((v) => (
         <option key={v} value={v}>
-          {label(v)}
+          {format(v)}
         </option>
       ))}
     </>

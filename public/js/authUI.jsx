@@ -49,6 +49,10 @@ export function Header() {
             </>
           )}
           {me?.role === 'poster' && <NavLink to="/posted">My tasks</NavLink>}
+          {me?.role === 'recruiter' && <NavLink to="/shortlist">Shortlist</NavLink>}
+          {['student', 'recruiter'].includes(me?.role) && (
+            <NavLink to="/invitations">Invitations</NavLink>
+          )}
           {me?.role === 'admin' && (
             <>
               <NavLink to="/admin" end>

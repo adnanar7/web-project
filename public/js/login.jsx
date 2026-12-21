@@ -10,13 +10,17 @@ export function Auth({ register = false }) {
   const navigate = useNavigate()
   const location = useLocation()
   const [params] = useSearchParams()
-  const [role, setRole] = useState(params.get('role') === 'poster' ? 'poster' : 'student')
+  const requested = params.get('role')
+  const [role, setRole] = useState(
+    ['poster', 'recruiter'].includes(requested) ? requested : 'student',
+  )
   async function save(fields) {
     const { data } = register ? await registerUser(fields) : await loginUser(fields)
     setMe(data)
     if (data.message) notify(data.message)
     let home = '/'
     if (data.role === 'poster') home = '/posted'
+    if (data.role === 'recruiter') home = '/discover'
     if (data.role === 'admin') home = '/admin'
     navigate(location.state?.from || home)
   }
@@ -31,12 +35,17 @@ export function Auth({ register = false }) {
               <select value={role} name="role" onChange={(e) => setRole(e.target.value)}>
                 <option value="student">Complete tasks as a student</option>
                 <option value="poster">Post tasks for an organization</option>
+                <option value="recruiter">Recruit students for jobs or internships</option>
               </select>
             </Field>
-            {role === 'poster' && (
+            {role !== 'student' && (
               <>
                 <Field required name="organization" label="Organization" maxLength={80} />
-                <small>Admin verification is required to publish tasks.</small>
+                <small>
+                  {role === 'poster'
+                    ? 'Admin verification is required to publish tasks.'
+                    : 'Students will see your name and organization on invitations.'}
+                </small>
               </>
             )}
             <Field name="name" required label="Full name" minLength={2} maxLength={60} />

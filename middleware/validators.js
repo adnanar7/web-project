@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { username, id } from './http.js'
 import { categories } from '../models/Task.js'
+import { states } from '../models/Submission.js'
 import { reasons } from '../models/Report.js'
 
 const name = z.string().min(2).max(60)
@@ -22,10 +23,23 @@ export const register = z
     username,
     email,
     password,
-    role: z.enum(['student', 'poster']).default('student'),
+    role: z.enum(['student', 'poster', 'recruiter']).default('student'),
     organization: org.optional(),
   })
-  .refine((u) => u.role !== 'poster' || u.organization, 'Organization is required for posters')
+  .refine(
+    (u) => u.role === 'student' || u.organization,
+    'An organization is required for posters and recruiters',
+  )
+
+export const invitation = z.strictObject({
+  username,
+  type: z.enum(['internship', 'job']),
+  title: z.string().trim().min(2).max(100),
+  message: z.string().trim().min(1).max(1000),
+  replyEmail: z.union([email, z.literal('')]).optional(),
+})
+export const invitationResponse = z.strictObject({ status: z.enum(['accepted', 'declined']) })
+export const invitationFilters = { status: z.enum(['pending', 'accepted', 'declined']).optional() }
 export const login = z.strictObject({ email, password: z.string().min(1) })
 export const change = z.strictObject({ currentPassword: z.string().min(1), newPassword: password })
 export const profile = z
@@ -49,6 +63,10 @@ export const task = z.strictObject({
     .refine((d) => Date.parse(d) > Date.now(), 'Choose a future deadline'),
   maxClaims: z.number().int().min(1).max(5).optional(),
 })
+export const application = z.strictObject({
+  applicationMessage: z.string().trim().max(500).default(''),
+})
+export const applicationDecision = z.strictObject({ decision: z.enum(['accept', 'reject']) })
 export const submit = z.strictObject({
   submissionLink: z
     .url({ protocol: /^https?$/ })
@@ -82,3 +100,27 @@ export const resolve = z.strictObject({
 export const verify = z.strictObject({ isVerified: z.boolean().default(true) })
 export const status = z.strictObject({ isActive: z.boolean() })
 export const visibility = z.strictObject({ isPublic: z.boolean() })
+
+// Query strings arrive as text. Convert numeric filters before using them.
+const hours = z.coerce.number().min(0).max(40).optional()
+export const taskFilters = {
+  category: z.enum(categories).optional(),
+  minHours: hours,
+  maxHours: hours,
+  search: z.string().max(100).optional(),
+  skills: z.string().max(250).optional(),
+  sort: z.enum(['newest', 'deadline', 'hours']).default('newest'),
+  ids: z
+    .string()
+    .transform((value) => value.split(','))
+    .pipe(z.array(id).max(50))
+    .optional(),
+}
+export const talentFilters = {
+  category: z.enum(categories).optional(),
+  skill: z.string().trim().min(1).max(30).optional(),
+  minRating: z.coerce.number().int().min(1).max(5).optional(),
+  search: z.string().trim().max(100).optional(),
+  sort: z.enum(['recent', 'rating']).default('recent'),
+}
+export const submissionFilters = { status: z.enum(states).optional() }

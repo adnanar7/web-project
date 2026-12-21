@@ -18,27 +18,28 @@ import { createReport, getReports, resolveReport } from './reportService.js'
 
 export function Report({ user, task }) {
   const { me, notify } = useSession()
-  const [show, set] = useState(false)
-  if (!me || me._id === (user?._id || task?.poster?._id)) return null
+  const [show, setShow] = useState(false)
+  const ownerId = task ? task.poster?._id : user?._id
+  if (!me || me._id === ownerId) return null
+
+  async function handleReport(fields) {
+    if (task) fields.reportedTask = task._id
+    else fields.reportedUser = user._id
+    await createReport(fields)
+    setShow(false)
+    notify('Report sent for review')
+  }
+
+  const title = task ? 'Report task' : 'Report user'
   return (
     <>
-      <button className="subtle" onClick={() => set(true)}>
+      <button className="subtle" onClick={() => setShow(true)}>
         <Flag />
-        Report {task ? 'task' : 'user'}
+        {title}
       </button>
       {show && (
-        <Dialog title={'Report ' + (task ? 'task' : 'user')} close={() => set(false)}>
-          <Form
-            submit="Send report"
-            onSave={async (fields) => {
-              await createReport({
-                ...fields,
-                ...(task ? { reportedTask: task._id } : { reportedUser: user._id }),
-              })
-              set(false)
-              notify('Report sent for review')
-            }}
-          >
+        <Dialog title={title} close={() => setShow(false)}>
+          <Form submit="Send report" onSave={handleReport}>
             <Field label="Reason">
               <select name="reason" required>
                 <Options
@@ -62,22 +63,22 @@ export function Report({ user, task }) {
 }
 
 function Decision({ report, reload }) {
-  const [choice, set] = useState('resolve')
+  const [choice, setChoice] = useState('resolve')
   const { notify } = useSession()
+
+  async function handleDecision(fields) {
+    if (!fields.action) delete fields.action
+    if (fields.action && !confirm('Apply this moderation action?')) return
+    await resolveReport(report._id, fields)
+    notify('Report updated')
+    reload()
+  }
+
   return (
-    <Form
-      submit="Save decision"
-      onSave={async (fields) => {
-        if (!fields.action) delete fields.action
-        if (fields.action && !confirm('Apply this moderation action?')) return
-        await resolveReport(report._id, fields)
-        notify('Report updated')
-        reload()
-      }}
-    >
+    <Form submit="Save decision" onSave={handleDecision}>
       <div className="pair">
         <Field label="Decision">
-          <select name="decision" value={choice} onChange={(e) => set(e.target.value)}>
+          <select name="decision" value={choice} onChange={(e) => setChoice(e.target.value)}>
             <Options values={['resolve', 'dismiss']} />
           </select>
         </Field>
@@ -101,7 +102,7 @@ function Decision({ report, reload }) {
 
 export function Reports({ admin = false }) {
   const [page, setPage] = useState(1)
-  const [status, set] = useState('pending')
+  const [status, setStatus] = useState('pending')
   const result = useData(getReports, page, admin ? status : null)
   return (
     <div className="stack narrow">
@@ -116,7 +117,7 @@ export function Reports({ admin = false }) {
             aria-label="Report status"
             value={status}
             onChange={(e) => {
-              set(e.target.value)
+              setStatus(e.target.value)
               setPage(1)
             }}
           >

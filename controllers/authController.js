@@ -1,3 +1,4 @@
+import { check } from '../middleware/http.js'
 import bcrypt from 'bcryptjs'
 import { User } from '../models/User.js'
 import { signIn, signOut, publicUser } from '../middleware/requireAuth.js'
@@ -7,9 +8,7 @@ export async function registerUser(req, res, next) {
 
   try {
     const existing = await User.findOne({ $or: [{ email }, { username }] })
-    if (existing) {
-      return res.status(409).json({ success: false, error: 'Email or username already in use.' })
-    }
+    check(!existing, 409, 'Email or username already in use.')
 
     const hashed = await bcrypt.hash(password, 10)
     const user = await User.create({ name, email, username, password: hashed, role, organization })
@@ -28,12 +27,11 @@ export async function loginUser(req, res, next) {
 
   try {
     const user = await User.findOne({ email }).select('+password +sessionVersion')
-    if (!user) return res.status(401).json({ success: false, error: 'Invalid credentials' })
+    check(user, 401, 'Invalid credentials')
 
     const isValid = await bcrypt.compare(password, user.password)
-    if (!isValid) return res.status(401).json({ success: false, error: 'Invalid credentials' })
-    if (!user.isActive)
-      return res.status(403).json({ success: false, error: 'Account deactivated' })
+    check(isValid, 401, 'Invalid credentials')
+    check(user.isActive, 403, 'Account deactivated')
 
     signIn(res, user)
     res.json({ success: true, data: publicUser(user) })
@@ -52,8 +50,7 @@ export async function changePassword(req, res, next) {
   try {
     const user = await User.findById(req.user.id).select('+password +sessionVersion')
     const isValid = await bcrypt.compare(currentPassword, user.password)
-    if (!isValid)
-      return res.status(401).json({ success: false, error: 'Current password is incorrect' })
+    check(isValid, 401, 'Current password is incorrect')
 
     user.password = await bcrypt.hash(newPassword, 10)
     user.sessionVersion++ // Older cookies stop working after this change.

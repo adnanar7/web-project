@@ -37,8 +37,8 @@ section:nth-of-type(6) img{width:88%!important}
 <div id="team"></div>
 <img src="screens/board.png"><figcaption>Figure 1. The public task board shows deadlines, required skills, estimated effort and remaining places.</figcaption>
 <h3>Project scope</h3>
-<p>Students need evidence of their skills before they can compete for internships. ProofOfWork lets a student complete a short project for an organization and share a record of the poster’s assessment. Each approval creates a portfolio entry tied to one submission.</p>
-<p>Organizations can publish briefs, review work and request revisions. Students can choose which approved projects appear publicly. Administrators verify posters and investigate reports.</p>
+<p>Students need evidence of their skills before they can compete for internships. ProofOfWork lets a student complete a short project for an organization and share a record of the poster’s assessment. Each approved delivery creates a portfolio entry tied to one submission.</p>
+<p>Organizations can publish briefs, select applicants, review work and request revisions. Students can choose which approved projects appear publicly. Recruiters shortlist students and send invitations. Administrators verify posters and investigate reports.</p>
 <p><b>Source repository</b> &nbsp; <a href="https://github.com/adnanar7/web-project">github.com/adnanar7/web-project</a></p>
 </section>
 <section>
@@ -48,9 +48,9 @@ section:nth-of-type(6) img{width:88%!important}
 <div class="note"><b>Stack selection.</b> This implementation follows the Assignment 03 ProofOfWork design and the Express and Mongoose labs. The lab terminal handout specifies FastAPI and PostgreSQL. Those two technologies are outside this implementation.</div>
 <div class="two"><div>
 <h3>Guests and students</h3>
-<p>Visitors can search tasks, save up to 50 tasks and browse student projects in Discover Talent. Students can claim tasks, submit a link, edit their public headline and control portfolio visibility.</p>
+<p>Visitors can search tasks, save up to 50 tasks and browse student projects in Discover Talent. Students can apply for tasks, submit a link after acceptance, edit their public headline and control portfolio visibility.</p>
 <h3>Posters</h3>
-<p>Organizations need admin verification to create and edit briefs. They can close tasks to new claims, remove unclaimed work and review submissions for their own tasks.</p>
+<p>Organizations need admin verification to create and edit briefs. They select applicants using public ratings, skills and portfolios, then review work for their own tasks.</p>
 <h3>Administrators</h3>
 <p>Seeded admins can review accounts, grant or revoke verification, investigate reports and remove tasks. Statistics track moderation demand and approval rates.</p>
 <h3>Scope boundaries</h3>
@@ -59,7 +59,7 @@ section:nth-of-type(6) img{width:88%!important}
 </section>
 <section class="compact">
 <h2>MongoDB data design</h2>
-<p>Each collection uses ObjectId primary keys and Date timestamps for creation and updates. References point to independent records. The diagram shows the key cardinalities.</p>
+<p>Collections use ObjectId keys and Date timestamps. The diagram covers the task workflow. Page 10 covers the sixth collection, invitations, and the private shortlist.</p>
 <svg viewBox="0 0 660 205" width="100%" xmlns="http://www.w3.org/2000/svg">
 <g fill="#eef2ff" stroke="#bac7ff"><rect x="2" y="7" width="153" height="64" rx="10"/><rect x="233" y="7" width="159" height="64" rx="10"/><rect x="473" y="7" width="185" height="64" rx="10"/><rect x="2" y="132" width="153" height="64" rx="10"/><rect x="473" y="132" width="185" height="64" rx="10" fill="#eaff98"/></g>
 <g stroke="#1e45fb" fill="none" stroke-width="2"><path d="M155 39H233M392 39H473M77 71V132M566 71V132M312 71V165H155M155 58L190 95H441L473 58"/></g>
@@ -67,15 +67,15 @@ section:nth-of-type(6) img{width:88%!important}
 <g font-size="12" text-anchor="middle" fill="#394976"><text x="78" y="53">email · username</text><text x="312" y="53">poster · status</text><text x="565" y="53">task + student</text><text x="78" y="178">reporter · target</text><text x="565" y="178">unique submission</text><text x="194" y="30">1 to many</text><text x="432" y="30">1 to many</text><text x="41" y="108">1 to many</text><text x="610" y="107">1 to 0 or 1</text><text x="228" y="155">1 to many</text><text x="397" y="88">student · 1 to many</text></g></svg>
 <h3>01 &nbsp; users</h3><p>Strings store name, username, email, password hash, role, headline, bio, institution and organization. Skills are an array of up to 15 strings. Boolean flags control verification and activity. A numeric session version invalidates old tokens. Unique indexes enforce one email and username per user.</p>
 <h3>02 &nbsp; tasks</h3><p>Each task references a poster. Strings store title (5–100), brief (20–2,000), category and state. Skills are an array of up to eight strings. Estimated hours (1–40), capacity (1–5) and occupied slots are numbers. Deadline is a future date at creation. Indexes cover status with deadline, poster with status, and category.</p>
-<h3>03 &nbsp; submissions</h3><p>A unique student and task pair stores one claim. Status, work URL, note and feedback are strings. Dates track claim, delivery and review. Rating (1–5) and revision count (0–2) are numbers. Compound indexes support task and student queues by status.</p>
+<h3>03 &nbsp; submissions</h3><p>A unique student and task pair stores the application message, status, work link, note and feedback. Dates track application, acceptance, delivery and review. Rating (1–5) and revision count (0–2) are numbers. Compound indexes support task and student queues by status.</p>
 <h3>04 &nbsp; portfolioentries</h3><p>The entry references student, poster, task and a unique submission. It copies title, category, organization, skill strings, estimated hours, rating and feedback on approval. A Boolean flag controls visibility. Indexing student and approval date supports recent-first pages.</p>
 <h3>05 &nbsp; reports</h3><p>Reporter and moderator reference users. Exactly one target references a user or a task. Reason, details, status and resolution note are strings. A resolution date records the decision. Partial unique indexes prevent duplicate pending reports per reporter and target.</p>
 <div class="note">Soft deletion preserves history. Removing a task withdraws active submissions in the same transaction. Approved snapshots remain readable. An inactive student’s portfolio is unavailable.</div>
 </section>
 <section>
 <h2>REST design &nbsp; / &nbsp; 01</h2>
-<p>Each module below mounts under <code>/api/v1</code>. Combine the prefix, module and row path. For example, a student claims a slot with <code>POST /api/v1/tasks/:id/claim</code>.</p>
-<h3>/auth</h3><table><tr><td><code>POST /register</code></td><td>Guest</td><td>Create student or poster and start a session</td></tr>
+<p>Each module below mounts under <code>/api/v1</code>. Combine the prefix, module and row path. For example, a student applies with <code>POST /api/v1/tasks/:id/claim</code>.</p>
+<h3>/auth</h3><table><tr><td><code>POST /register</code></td><td>Guest</td><td>Register student, poster or recruiter</td></tr>
 <tr><td><code>POST /login</code></td><td>Guest</td><td>Check email and password, then set a JWT cookie</td></tr>
 <tr><td><code>POST /logout</code></td><td>Signed in</td><td>Clear the browser cookie</td></tr>
 <tr><td><code>GET /me</code></td><td>Signed in</td><td>Read own private profile</td></tr>
@@ -88,19 +88,20 @@ section:nth-of-type(6) img{width:88%!important}
 <tr><td><code>GET /:id</code></td><td>Public</td><td>Read task and poster summary</td></tr>
 <tr><td><code>POST /</code></td><td>Verified poster</td><td>Publish a new open task</td></tr>
 <tr><td><code>PUT /:id</code></td><td>Verified owner</td><td>Edit brief, restrict changes after claims</td></tr>
-<tr><td><code>PATCH /:id/close</code></td><td>Owner</td><td>Stop accepting new claims</td></tr>
+<tr><td><code>PATCH /:id/close</code></td><td>Owner</td><td>End pending applications and stop new ones</td></tr>
 <tr><td><code>DELETE /:id</code></td><td>Owner</td><td>Remove a task with no occupied slots</td></tr>
-<tr><td><code>POST /:id/claim</code></td><td>Student</td><td>Reserve a slot or reactivate a withdrawn claim</td></tr>
-<tr><td><code>GET /:id/submissions</code></td><td>Owner</td><td>Read the task’s submission queue</td></tr></table>
+<tr><td><code>POST /:id/claim</code></td><td>Student</td><td>Apply with an optional message</td></tr>
+<tr><td><code>GET /:id/submissions</code></td><td>Owner</td><td>See applicants, ratings and submissions</td></tr></table>
 <h3>Task search</h3>
 <p><code>GET /api/v1/tasks?skills=React,Figma&amp;maxHours=10&amp;sort=deadline</code> returns open, unexpired tasks matching either skill. Other filters include search, category and minHours. Sorting supports newest, hours and deadline. Lists default to page 1 and limit 10, with a maximum of 50.</p>
 </section>
 <section>
 <h2>REST design &nbsp; / &nbsp; 02</h2>
-<h3>/submissions</h3><table><tr><td><code>GET /mine</code></td><td>Student</td><td>Read own claims and submissions by status</td></tr>
+<h3>/submissions</h3><table><tr><td><code>GET /mine</code></td><td>Student</td><td>See own applications and work by status</td></tr>
 <tr><td><code>GET /:id</code></td><td>Participants / admin</td><td>Read work and review details</td></tr>
+<tr><td><code>PATCH /:id/application</code></td><td>Posting owner</td><td>Accept or reject an application</td></tr>
 <tr><td><code>PATCH /:id/submit</code></td><td>Student owner</td><td>Deliver work or resubmit a revision</td></tr>
-<tr><td><code>PATCH /:id/withdraw</code></td><td>Student owner</td><td>Withdraw an active claim and release the slot</td></tr>
+<tr><td><code>PATCH /:id/withdraw</code></td><td>Student owner</td><td>Withdraw an application or active claim</td></tr>
 <tr><td><code>PATCH /:id/review</code></td><td>Posting owner</td><td>Approve, request changes or reject</td></tr></table>
 <h3>/portfolios</h3><table><tr><td><code>GET /entries/:id</code></td><td>Public / owner</td><td>Read a visible entry or own hidden entry</td></tr>
 <tr><td><code>GET /public/feed</code></td><td>Public</td><td>Search public projects by active students</td></tr>
@@ -116,15 +117,15 @@ section:nth-of-type(6) img{width:88%!important}
 <tr><td><code>PATCH /reports/:id</code></td><td>Admin</td><td>Resolve or dismiss and record moderator action</td></tr>
 <tr><td><code>DELETE /tasks/:id</code></td><td>Admin</td><td>Remove a task and withdraw active submissions</td></tr></table>
 <h3>Response contract</h3>
-<p>Successful responses contain <code>success</code> and <code>data</code>. List metadata includes total, page, limit and pages. Failures return <code>success: false</code>, a message under <code>error</code> and optional field details.</p>
+<p>Successful responses contain <code>success</code> and <code>data</code>. Paginated lists include total, page, limit and pages. Failures return <code>success: false</code>, a message under <code>error</code> and optional field details.</p>
 <p>Reads and updates return 200. Creation returns 201. Errors use 400 for invalid input, 401 for missing or expired credentials, 403 for denied access, 404 for absent resources, 409 for state conflicts, 429 for throttling and 500 for unexpected failures.</p>
 </section>
 <section>
-<h2>Publishing and claiming</h2>
+<h2>Publishing and selecting applicants</h2>
 <img style="width:78%;margin:auto" src="screens/publish.png"><figcaption>Figure 3. A verified poster prepares a six-hour development task with one available place.</figcaption>
-<div class="split"><div class="inline"><b>Protecting the last slot</b>A transaction serializes claims per student, checks the three-active-claim limit and conditionally increments the task counter. A concurrent claimant receives a conflict when capacity runs out.</div>
-<div class="inline"><b>Closing and reopening</b>The last claim fills the task. Withdrawal or rejection frees capacity and can reopen a filled task. A manual closure stops new claims. The deadline also ends submissions.</div></div>
-<h3>Edits and retries</h3><p>While a task has occupied slots, only its title and description may change. Reclaiming after withdrawal reuses the original record. A rejected or approved submission is final.</p>
+<div class="split"><div class="inline"><b>Applying</b>Students can send an optional message of up to 500 characters. The poster checks each applicant’s skills, portfolio and public ratings. A pending application uses no place.</div>
+<div class="inline"><b>Accepting</b>The owner accepts or declines each applicant. One transaction checks the three-task limit, reserves a place and unlocks submission. Only one student can take the last place.</div></div>
+<h3>Waiting and reapplying</h3><p>When a task fills, other applications can wait for a vacancy. Closing it ends pending applications. A student who withdraws and reapplies needs a fresh decision.</p>
 </section>
 <section>
 <h2>Delivery and review</h2>
@@ -149,7 +150,37 @@ section:nth-of-type(6) img{width:88%!important}
 <p>Helmet supplies API headers. An origin allow-list supports credentialed requests. JSON bodies are capped at 10 KB. Input handling rejects MongoDB operator keys, strips markup and checks values against Zod schemas. Authentication uses bcrypt with ten rounds and one-hour JWTs in HTTP-only, SameSite Strict cookies or a Bearer header. Protected routes reload the user, then enforce role and ownership.</p>
 <p>Per IP, the API allows 100 requests in 15 minutes, five login attempts in ten minutes and ten registrations per hour. Reports are capped at ten per user per hour.</p>
 <h3>Verification</h3>
-<p>Node integration tests exercise authorization, validation, concurrent claims, revisions, privacy and moderation on an isolated replica set. A Chrome test publishes a task, submits a link, approves the work, checks public visibility before and after hiding the entry, and dismisses a report.</p>
+<p>Node integration tests exercise authorization, validation, concurrent acceptances, revisions, privacy and moderation on an isolated replica set. A Chrome test publishes a task, tests acceptance and rejection, submits a link, approves the work, checks public visibility before and after hiding the entry, and dismisses a report.</p>
 </section>
-<script>document.querySelectorAll('section').forEach((s,i)=>{s.insertAdjacentHTML('afterbegin','<header><b>ProofOfWork</b><span>CSC336 &nbsp; / &nbsp; WEB TECHNOLOGIES &nbsp; / &nbsp; FA26</span></header>');s.insertAdjacentHTML('beforeend','<footer><span>COMSATS University Islamabad &nbsp; · &nbsp; BAI 5A</span><span>0'+(i+1)+' &nbsp; / &nbsp; 09</span></footer>')})</script>
+<section class="compact">
+<h2>Recruiter shortlists and invitations</h2>
+<p>A recruiter signs up with an organization, browses public portfolios and saves students to a private shortlist. Students can accept or decline an internship or job invitation. The decision records interest and has no effect on task approvals or portfolio ratings.</p>
+<div class="two">
+<div>
+<img src="screens/recruiter.png">
+<figcaption>Figure 8. The recruiter can filter sent invitations by status.</figcaption>
+<h3>06 &nbsp; invitations</h3>
+<p>Each invitation references two users, the recruiter and the student. It stores the organization at sending time, position, type, message, optional reply address, status and response date. A partial unique index permits one pending invitation per pair.</p>
+</div>
+<div><img src="screens/invitation.png"><figcaption>Figure 9. Student inbox on mobile.</figcaption></div>
+</div>
+<h3>REST routes under <code>/api/v1/recruitment</code></h3>
+<table>
+<tr><td><code>GET /shortlist</code></td><td>Recruiter</td><td>Read saved active student profiles</td></tr>
+<tr><td><code>PUT /shortlist/:username</code></td><td>Recruiter</td><td>Add a student ID once to the private user array</td></tr>
+<tr><td><code>DELETE /shortlist/:username</code></td><td>Recruiter</td><td>Remove a student and preserve invitation history</td></tr>
+<tr><td><code>GET /invitations</code></td><td>Participant</td><td>List the sender’s or recipient’s own invitations</td></tr>
+<tr><td><code>POST /invitations</code></td><td>Recruiter</td><td>Invite an active student to a job or internship</td></tr>
+<tr><td><code>PATCH /invitations/:id</code></td><td>Recipient</td><td>Respond once while the invitation is pending</td></tr>
+</table>
+<div class="note">Recruiters supply their own organization details. Login emails stay private. The recruiter can choose a reply address for the recipient. A student can report the sender through the existing moderation system.</div>
+</section>
+<script>
+const pages = document.querySelectorAll('section')
+pages.forEach((section, index) => {
+  const number = String(index + 1).padStart(2, '0')
+  section.insertAdjacentHTML('afterbegin','<header><b>ProofOfWork</b><span>CSC336 &nbsp; / &nbsp; WEB TECHNOLOGIES &nbsp; / &nbsp; FA26</span></header>')
+  section.insertAdjacentHTML('beforeend','<footer><span>COMSATS University Islamabad &nbsp; · &nbsp; BAI 5A</span><span>'+number+' &nbsp; / &nbsp; '+pages.length+'</span></footer>')
+})
+</script>
 </body></html>

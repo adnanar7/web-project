@@ -7,7 +7,7 @@ import {
   updateTask,
   closeTask,
   deleteTask,
-  claimTask,
+  applyForTask,
   getTaskSubmissions,
 } from '../controllers/tasksController.js'
 import {
@@ -43,5 +43,11 @@ tasksRouter.put(
 )
 tasksRouter.patch('/:id/close', requireAuth, requireRole('poster'), closeTask)
 tasksRouter.delete('/:id', requireAuth, requireRole('poster'), deleteTask)
-tasksRouter.post('/:id/claim', requireAuth, requireRole('student'), claimTask)
+tasksRouter.post(
+  '/:id/claim',
+  requireAuth,
+  requireRole('student'),
+  validate(schemas.application),
+  applyForTask,
+)
 tasksRouter.get('/:id/submissions', requireAuth, requireRole('poster'), getTaskSubmissions)

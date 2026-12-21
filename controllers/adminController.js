@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { Task } from '../models/Task.js'
 import { User, summary } from '../models/User.js'
-import { Submission, active } from '../models/Submission.js'
+import { Submission, active, closeApplications } from '../models/Submission.js'
 import { Report, reportStates } from '../models/Report.js'
 import { transaction } from '../db/db.js'
 import { check, list, pageQuery, escapeRegex } from '../middleware/http.js'
@@ -10,27 +10,29 @@ import { closeExpiredTasks } from './tasksController.js'
 
 async function counts(model, key) {
   const rows = await model.aggregate([{ $sortByCount: '$' + key }])
-  return Object.fromEntries(rows.map((r) => [r._id, r.count]))
+  const totals = {}
+  for (const row of rows) totals[row._id] = row.count
+  return totals
 }
 
 export async function getStats(req, res, next) {
   try {
     await closeExpiredTasks()
-    const [users, tasks, subs, pendingReports, pendingPosters] = await Promise.all([
+    const [users, tasks, submissions, pendingReports, pendingPosters] = await Promise.all([
       counts(User, 'role'),
       counts(Task, 'status'),
       counts(Submission, 'status'),
       Report.countDocuments({ status: 'pending' }),
       User.countDocuments({ role: 'poster', isActive: true, isVerified: false }),
     ])
-    const approvals = subs.approved || 0
-    const decisions = approvals + (subs.rejected || 0)
+    const approvals = submissions.approved || 0
+    const decisions = approvals + (submissions.rejected || 0)
     res.json({
       success: true,
       data: {
         users,
         tasks,
-        submissions: subs,
+        submissions,
         pendingReports,
         pendingPosters,
         approvalRate: decisions ? Math.round((100 * approvals) / decisions) : 0,
@@ -45,17 +47,24 @@ export async function getUsers(req, res, next) {
   try {
     const flag = z.enum(['true', 'false']).optional()
     const q = pageQuery(req, {
-      role: z.enum(['admin', 'poster', 'student']).optional(),
+      role: z.enum(['admin', 'poster', 'student', 'recruiter']).optional(),
       isVerified: flag,
       isActive: flag,
       search: z.string().max(100).optional(),
     })
     const filter = {}
-    for (const key of ['role', 'isActive', 'isVerified']) if (q[key]) filter[key] = q[key]
-    if (q.search)
-      filter.$or = ['username', 'name', 'organization', 'email'].map((k) => ({
-        [k]: new RegExp(escapeRegex(q.search), 'i'),
-      }))
+    if (q.role) filter.role = q.role
+    if (q.isActive) filter.isActive = q.isActive
+    if (q.isVerified) filter.isVerified = q.isVerified
+    if (q.search) {
+      const pattern = new RegExp(escapeRegex(q.search), 'i')
+      filter.$or = [
+        { username: pattern },
+        { name: pattern },
+        { organization: pattern },
+        { email: pattern },
+      ]
+    }
     await list(res, User.find(filter), q)
   } catch (err) {
     next(err)
@@ -117,6 +126,7 @@ async function takeDown(id, session) {
     { session },
   )
   task.claimsCount -= result.modifiedCount
+  await closeApplications(id, session)
   task.status = 'removed'
   return task.save({ session })
 }
@@ -137,21 +147,18 @@ export async function resolveReport(req, res, next) {
       const report = await Report.findById(req.params.id).session(session)
       check(report, 404, 'Report not found')
       check(report.status === 'pending', 409, 'Report already handled')
-      if (decision === 'resolve' && action) {
-        if (action === 'removeTask') {
-          check(report.reportedTask, 400, 'Select a task report')
-          await takeDown(report.reportedTask, session)
-        } else {
-          check(report.reportedUser, 400, 'Select a user report')
-          await setActive(report.reportedUser, false, session)
-        }
+      if (decision === 'resolve' && action === 'removeTask') {
+        check(report.reportedTask, 400, 'Select a task report')
+        await takeDown(report.reportedTask, session)
       }
-      Object.assign(report, {
-        status: decision === 'resolve' ? 'resolved' : 'dismissed',
-        resolvedBy: req.user.id,
-        resolvedAt: new Date(),
-        resolutionNote: note,
-      })
+      if (decision === 'resolve' && action === 'deactivateUser') {
+        check(report.reportedUser, 400, 'Select a user report')
+        await setActive(report.reportedUser, false, session)
+      }
+      report.status = decision === 'resolve' ? 'resolved' : 'dismissed'
+      report.resolvedBy = req.user.id
+      report.resolvedAt = new Date()
+      report.resolutionNote = note
       return report.save({ session })
     })
     res.json({ success: true, data: result })

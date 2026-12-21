@@ -11,7 +11,12 @@ const schema = new Schema(
       match: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
     },
     password: { type: String, required: true, select: false },
-    role: { type: String, enum: ['student', 'poster', 'admin'], default: 'student' },
+    role: { type: String, enum: ['student', 'poster', 'recruiter', 'admin'], default: 'student' },
+    shortlist: {
+      type: [{ type: Schema.Types.ObjectId, ref: 'User' }],
+      select: false,
+      default: undefined,
+    },
     bio: { type: String, maxlength: 300, default: '' },
     headline: { type: String, trim: true, maxlength: 100 },
     skills: { type: [{ type: String, maxlength: 30 }], validate: (arr) => arr.length <= 15 },
@@ -20,7 +25,7 @@ const schema = new Schema(
       type: String,
       maxlength: 80,
       required() {
-        return this.role === 'poster'
+        return this.role === 'poster' || this.role === 'recruiter'
       },
     },
     isVerified: { type: Boolean, default: false },

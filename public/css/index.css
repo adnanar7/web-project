@@ -780,6 +780,20 @@ dialog::backdrop {
   padding: 22px 0;
   gap: 16px;
 }
+.applicant {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.applicant > .stack {
+  gap: 8px;
+  min-width: 0;
+}
+.applicant > .stack:first-child {
+  flex: 1 1 320px;
+}
+.applicant > .stack:last-child {
+  align-items: flex-start;
+}
 .item + .item {
   border-top: 1px solid var(--line);
 }
@@ -794,6 +808,7 @@ dialog::backdrop {
   font-weight: 700;
 }
 .status.approved,
+.status.accepted,
 .status.open,
 .status.resolved {
   background: #e6fbd6;
@@ -810,10 +825,31 @@ dialog::backdrop {
   color: #995510;
   background: #fff3d6;
 }
+.status.declined,
 .status.rejected,
 .status.removed {
   color: #ac243f;
   background: #ffe8ee;
+}
+.candidate > .textlink {
+  margin-top: auto;
+}
+.candidate .recruiting > .btn {
+  flex: 1;
+}
+.invitation {
+  gap: 14px;
+}
+.recruiting > .btn[aria-pressed="true"] {
+  background: #f0f3ff;
+  color: var(--blue);
+}
+@media (min-width: 991px) and (max-width: 1190px) {
+  nav:has(a[href="/invitations"]) {
+    gap: 16px;
+    position: static;
+    transform: none;
+  }
 }
 blockquote {
   color: #454c64;

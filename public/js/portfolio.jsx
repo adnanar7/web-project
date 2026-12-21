@@ -3,11 +3,18 @@ import { Link, useParams } from 'react-router-dom'
 import { BadgeCheck, Eye, EyeOff } from 'lucide-react'
 import { label, date, State, Pager, Title, Skills, Rating, Share } from './common.jsx'
 import { Identity } from './account.jsx'
+import { RecruitActions, useShortlist } from './recruitment.jsx'
 import { useSession, useData, useAction } from './hooks.jsx'
 import { getPortfolio, getEntry, updateVisibility } from './portfolioService.js'
 
 function Proof({ entry, owner, reload, detail }) {
   const action = useAction()
+
+  async function toggleVisibility() {
+    await updateVisibility(entry._id, !entry.isPublic)
+    reload()
+  }
+
   return (
     <article className="panel stack">
       <div className="between">
@@ -35,12 +42,7 @@ function Proof({ entry, owner, reload, detail }) {
           <button
             className="subtle"
             disabled={action.busy}
-            onClick={() =>
-              action.run(async () => {
-                await updateVisibility(entry._id, !entry.isPublic)
-                reload()
-              })
-            }
+            onClick={() => action.run(toggleVisibility)}
           >
             {entry.isPublic ? (
               <>
@@ -62,6 +64,7 @@ function Proof({ entry, owner, reload, detail }) {
 }
 
 export function Portfolio() {
+  const shortlist = useShortlist()
   const { username } = useParams()
   const { me } = useSession()
   const [page, setPage] = useState(1)
@@ -95,6 +98,7 @@ export function Portfolio() {
                     <Skills items={stats.topSkills} />
                   </>
                 )}
+                <RecruitActions student={profile} shortlist={shortlist} />
               </div>
             </section>
             {me?._id === profile._id && (

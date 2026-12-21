@@ -62,37 +62,38 @@ export function Admin() {
 function UserActions({ user, reload }) {
   const action = useAction()
   const { notify } = useSession()
-  function update(key, fields) {
-    action.run(async () => {
-      if (key === 'verify') await verifyPoster(user._id, fields)
-      else await setUserStatus(user._id, fields)
-      reload()
-      notify('User updated')
-    })
+
+  if (user.role === 'admin') return null
+
+  async function toggleVerification() {
+    await verifyPoster(user._id, { isVerified: !user.isVerified })
+    reload()
+    notify('User updated')
   }
+
+  async function toggleAccount() {
+    const verb = user.isActive ? 'Deactivate' : 'Activate'
+    if (!confirm(verb + ' ' + user.name + '?')) return
+    await setUserStatus(user._id, { isActive: !user.isActive })
+    reload()
+    notify('User updated')
+  }
+
   return (
-    user.role !== 'admin' && (
-      <div className="row">
-        {user.role === 'poster' && user.isActive && (
-          <button
-            className="btn light"
-            onClick={() => update('verify', { isVerified: !user.isVerified })}
-          >
-            {user.isVerified ? 'Revoke verification' : 'Verify poster'}
-          </button>
-        )}
-        <button
-          className={user.isActive ? 'danger' : 'textlink'}
-          onClick={() =>
-            confirm((user.isActive ? 'Deactivate ' : 'Activate ') + user.name + '?') &&
-            update('status', { isActive: !user.isActive })
-          }
-        >
-          {user.isActive ? 'Deactivate' : 'Activate'}
+    <div className="row">
+      {user.role === 'poster' && user.isActive && (
+        <button className="btn light" onClick={() => action.run(toggleVerification)}>
+          {user.isVerified ? 'Revoke verification' : 'Verify poster'}
         </button>
-        {action.alert}
-      </div>
-    )
+      )}
+      <button
+        className={user.isActive ? 'danger' : 'textlink'}
+        onClick={() => action.run(toggleAccount)}
+      >
+        {user.isActive ? 'Deactivate' : 'Activate'}
+      </button>
+      {action.alert}
+    </div>
   )
 }
 
@@ -100,17 +101,21 @@ export function Users() {
   const [page, setPage] = useState(1)
   const [filters, setFilters] = useState(() => new URLSearchParams(location.search))
   const result = useData(getUsers, page, filters.toString())
+
+  function handleFilter(event) {
+    event.preventDefault()
+    const next = new URLSearchParams()
+    for (const [name, value] of new FormData(event.currentTarget)) {
+      if (value) next.set(name, value)
+    }
+    setPage(1)
+    setFilters(next)
+  }
+
   return (
     <div className="stack">
       <Title title="Manage users" back="/admin" backText="Dashboard" />
-      <form
-        className="panel filterrow"
-        onSubmit={(e) => {
-          e.preventDefault()
-          setPage(1)
-          setFilters(new URLSearchParams([...new FormData(e.currentTarget)].filter(([, v]) => v)))
-        }}
-      >
+      <form className="panel filterrow" onSubmit={handleFilter}>
         <input
           name="search"
           aria-label="Search users"
@@ -118,7 +123,7 @@ export function Users() {
           defaultValue={filters.get('search') || ''}
         />
         <select name="role" aria-label="Role" defaultValue={filters.get('role') || ''}>
-          <Options empty="All roles" values={['poster', 'student', 'admin']} />
+          <Options empty="All roles" values={['poster', 'student', 'recruiter', 'admin']} />
         </select>
         {['isVerified', 'isActive'].map((name, i) => (
           <select name={name} key={name} aria-label={name} defaultValue={filters.get(name) || ''}>

@@ -1,6 +1,7 @@
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import request from 'supertest'
+import { signIn } from '../middleware/requireAuth.js'
 import { createApp } from '../app.js'
 import { getDBConnection, disconnect } from '../db/db.js'
 import { seed } from '../seed/data.js'
@@ -25,6 +26,10 @@ const brief = {
   deadline: new Date(Date.now() + 86400000).toISOString(),
   skillsRequired: ['English'],
 }
+function decide(id, decision = 'accept', reviewer = poster) {
+  return reviewer.patch(url + '/submissions/' + id + '/application').send({ decision })
+}
+
 const work = { submissionLink: 'https://example.org/work?a=1&b=2' }
 before(async () => {
   await getDBConnection({ testing: true })
@@ -45,6 +50,106 @@ before(async () => {
   }
 })
 after(disconnect)
+
+test('recruiters have private shortlists and only recipients can answer invitations', async () => {
+  const api = createApp()
+  const shortlist = url + '/recruitment/shortlist'
+  const invitations = url + '/recruitment/invitations'
+  const account = (username, role) => ({
+    username,
+    role,
+    name: username,
+    password: 'Proof123!',
+    email: username + '@proof.test',
+  })
+  async function register(username, role) {
+    const agent = request.agent(api)
+    const fields = account(username, role)
+    if (role === 'recruiter') fields.organization = 'Campus Labs'
+    await agent
+      .post(url + '/auth/register')
+      .send(fields)
+      .expect(201)
+    return agent
+  }
+  await request(api)
+    .post(url + '/auth/register')
+    .send(account('missingorg', 'recruiter'))
+    .expect(400)
+  const sender = await register('sana', 'recruiter')
+  const colleague = await register('ali', 'recruiter')
+  const recipient = await register('fatima', 'student')
+  const unrelated = await register('bilal', 'student')
+  await request(api).get(invitations).expect(401)
+  await recipient.get(shortlist).expect(403)
+  await sender
+    .post(url + '/tasks')
+    .send(brief)
+    .expect(403)
+  await sender.put(shortlist + '/poster').expect(404)
+  await sender.put(shortlist + '/fatima').expect(200)
+  await sender.put(shortlist + '/fatima').expect(200)
+  const saved = data(await sender.get(shortlist).expect(200))
+  assert.equal(saved.length, 1)
+  assert.equal(saved[0].username, 'fatima')
+  assert.equal(saved[0].email, undefined)
+  assert.deepEqual(data(await colleague.get(shortlist).expect(200)), [])
+  assert.equal(data(await recipient.get(url + '/users/sana').expect(200)).shortlist, undefined)
+  const offer = {
+    username: 'fatima',
+    type: 'internship',
+    title: 'React intern',
+    message: 'Can we arrange an interview?',
+  }
+  await recipient.post(invitations).send(offer).expect(403)
+  await sender
+    .post(invitations)
+    .send({ ...offer, username: 'admin' })
+    .expect(404)
+  await sender
+    .post(invitations)
+    .send({ ...offer, status: 'accepted' })
+    .expect(400)
+  await sender
+    .post(invitations)
+    .send({ ...offer, replyEmail: 'invalid' })
+    .expect(400)
+  const sent = data(await sender.post(invitations).send(offer).expect(201))
+  assert.equal(sent.organization, 'Campus Labs')
+  await sender.post(invitations).send(offer).expect(409)
+  await sender.delete(shortlist + '/fatima').expect(200)
+  assert.deepEqual(data(await sender.get(shortlist).expect(200)), [])
+  assert.deepEqual(data(await colleague.get(invitations).expect(200)), [])
+  assert.deepEqual(data(await unrelated.get(invitations).expect(200)), [])
+  const inbox = data(await recipient.get(invitations + '?status=pending').expect(200))
+  assert.equal(inbox[0].recruiter.username, 'sana')
+  assert.equal(inbox[0].recruiter.email, undefined)
+  const path = invitations + '/' + sent._id
+  await unrelated.patch(path).send({ status: 'accepted' }).expect(404)
+  await sender.patch(path).send({ status: 'accepted' }).expect(403)
+  await recipient.patch(path).send({ status: 'pending' }).expect(400)
+  await recipient.patch(path).send({ status: 'accepted' }).expect(200)
+  await recipient.patch(path).send({ status: 'declined' }).expect(409)
+  const answer = data(await sender.get(invitations + '?status=accepted').expect(200))[0]
+  assert.ok(answer.respondedAt)
+  assert.equal(answer.student.email, undefined)
+  const job = data(
+    await sender
+      .post(invitations)
+      .send({ ...offer, type: 'job' })
+      .expect(201),
+  )
+  await recipient
+    .patch(invitations + '/' + job._id)
+    .send({ status: 'declined' })
+    .expect(200)
+  assert.equal(data(await sender.get(invitations + '?status=declined').expect(200))[0].type, 'job')
+  await sender.put(shortlist + '/fatima').expect(200)
+  await recipient.delete(url + '/users/me').expect(200)
+  assert.deepEqual(data(await sender.get(shortlist).expect(200)), [])
+  await sender.post(invitations).send(offer).expect(404)
+})
+
 test('portfolio totals include visible work across all pages', async () => {
   const res = await guest.get(url + '/portfolios/student?page=2&limit=1').expect(200)
   const { entries, stats } = res.body.data
@@ -189,14 +294,21 @@ test('last slot is exclusive, withdrawal, reclaim, revisions, approval and visib
   )._id
   const claim = url + '/tasks/' + id + '/claim'
   const agents = [student, other]
-  const results = await Promise.all(agents.map((a) => a.post(claim)))
-  assert.deepEqual(results.map((r) => r.status).sort(), [201, 409])
-  const i = results.findIndex((r) => r.status === 201),
-    owner = agents[i]
-  const sub = data(results[i]),
-    path = url + '/submissions/' + sub._id
+  const applications = await Promise.all(agents.map((a) => a.post(claim).expect(201)))
+  assert.equal((await Task.findById(id)).claimsCount, 0)
+  const results = await Promise.all(applications.map((r) => decide(data(r)._id)))
+  assert.deepEqual(results.map((r) => r.status).sort(), [200, 409])
+  const i = results.findIndex((r) => r.status === 200)
+  const owner = agents[i]
+  const sub = data(results[i])
+  const path = url + '/submissions/' + sub._id
+  assert.equal(sub.status, 'claimed')
+  assert.equal((await Task.findById(id)).claimsCount, 1)
   await owner.patch(path + '/withdraw').expect(200)
-  assert.equal(data(await owner.post(claim).expect(201))._id, sub._id)
+  const again = data(await owner.post(claim).expect(201))
+  assert.equal(again._id, sub._id)
+  assert.equal(again.status, 'pending')
+  await decide(again._id).expect(200)
   await poster
     .put(url + '/tasks/' + id)
     .send({ maxClaims: 4 })
@@ -271,6 +383,7 @@ test('rejection reopens the last slot and expired work stays unavailable', async
         .expect(201),
     )._id
   const claim = data(await student.post(path + '/claim').expect(201))
+  await decide(claim._id).expect(200)
   const sub = url + '/submissions/' + claim._id
   await student
     .patch(sub + '/submit')
@@ -292,12 +405,16 @@ test('rejection reopens the last slot and expired work stays unavailable', async
   assert.equal(data(await guest.get(path)).status, 'closed')
 })
 test('student cap survives concurrent claims and moderation withdraws active claims', async () => {
-  const tasks = await Task.find({ status: 'open' }).limit(4)
-  const results = await Promise.all(
-    tasks.map((t) => student.post(url + '/tasks/' + t.id + '/claim')),
+  const company = await User.findOne({ username: 'poster' })
+  const tasks = await Task.insertMany(
+    Array.from({ length: 4 }, () => ({ ...brief, poster: company._id })),
   )
-  assert.deepEqual(results.map((r) => r.status).sort(), [201, 201, 201, 409])
-  const sub = data(results.find((r) => r.status === 201))
+  const applications = await Promise.all(
+    tasks.map((t) => student.post(url + '/tasks/' + t.id + '/claim').expect(201)),
+  )
+  const results = await Promise.all(applications.map((r) => decide(data(r)._id)))
+  assert.deepEqual(results.map((r) => r.status).sort(), [200, 200, 200, 409])
+  const sub = data(results.find((r) => r.status === 200))
   const body = { reason: 'spam', reportedTask: sub.task }
   const report = data(
     await student
@@ -321,7 +438,86 @@ test('student cap survives concurrent claims and moderation withdraws active cla
     .expect(200)
   await other.get(url + '/auth/me').expect(401)
 })
+test('only the owning poster can accept or reject a pending application', async () => {
+  // Keep this workflow independent of the login and rate limit tests.
+  const api = createApp()
+  async function login(username) {
+    const user = await User.findOne({ username }).select('+sessionVersion')
+    const agent = request.agent(api)
+    signIn({ cookie: (key, value) => agent.set('Cookie', key + '=' + value) }, user)
+    return agent
+  }
+  const applicant = await login('student4')
+  const company = await login('poster')
+  const stranger = await login('stackline')
+  const task = data(
+    await company
+      .post(url + '/tasks')
+      .send(brief)
+      .expect(201),
+  )
+  const path = url + '/tasks/' + task._id
+  const apply = () => applicant.post(path + '/claim')
+  await apply()
+    .send({ applicationMessage: 'x'.repeat(501) })
+    .expect(400)
+  const application = data(
+    await apply().send({ applicationMessage: 'I write product copy.' }).expect(201),
+  )
+  const id = application._id
+  const sub = url + '/submissions/' + id
+  assert.equal(application.status, 'pending')
+  assert.equal(application.claimedAt, undefined)
+  await apply().expect(409)
+  await applicant
+    .patch(sub + '/submit')
+    .send(work)
+    .expect(409)
+  await company
+    .patch(sub + '/review')
+    .send({ decision: 'approve', rating: 5 })
+    .expect(409)
+  await decide(id, 'accept', applicant).expect(403)
+  await decide(id, 'accept', stranger).expect(403)
+  await decide(id, 'approve', company).expect(400)
+  await stranger.get(path + '/submissions').expect(403)
+  const queue = data(await company.get(path + '/submissions?status=pending').expect(200))
+  assert.equal(queue[0].applicationMessage, 'I write product copy.')
+  assert.ok(Array.isArray(queue[0].student.skills))
+  assert.equal(queue[0].student.email, undefined)
+  assert.equal(queue[0].ratingSummary.count, 1)
+  await applicant.patch(sub + '/withdraw').expect(200)
+  assert.equal((await Task.findById(task._id)).claimsCount, 0)
+  await apply().expect(201)
+  assert.equal(data(await decide(id, 'reject', company).expect(200)).status, 'declined')
+  await decide(id, 'accept', company).expect(409)
+  await applicant
+    .patch(sub + '/submit')
+    .send(work)
+    .expect(409)
+  assert.equal((await Task.findById(task._id)).claimsCount, 0)
+  assert.equal(await PortfolioEntry.countDocuments({ submission: id }), 0)
+
+  for (const end of ['close', 'delete', 'expire']) {
+    const next = data(
+      await company
+        .post(url + '/tasks')
+        .send(brief)
+        .expect(201),
+    )
+    const target = url + '/tasks/' + next._id
+    const pending = data(await applicant.post(target + '/claim').expect(201))
+    if (end === 'close') await company.patch(target + '/close').expect(200)
+    if (end === 'delete') await company.delete(target).expect(200)
+    if (end === 'expire') await Task.updateOne({ _id: next._id }, { deadline: new Date(0) })
+    await decide(pending._id, 'accept', company).expect(409)
+    const current = data(await applicant.get(url + '/submissions/' + pending._id).expect(200))
+    assert.equal(current.status, 'closed')
+  }
+})
+
 test('authentication controls, privacy, limits and token expiry', async (t) => {
+  const guest = request(createApp())
   const r = await guest
     .post(url + '/auth/login')
     .send({ email: 'student@proof.test', password: 'Proof123!' })

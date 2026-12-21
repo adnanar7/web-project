@@ -12,6 +12,10 @@ export function getSubmission(id) {
   return api('/submissions/' + id)
 }
 
+export function decideApplication(id, decision) {
+  return api('/submissions/' + id + '/application', 'PATCH', { decision })
+}
+
 export function submitWork(id, work) {
   return api('/submissions/' + id + '/submit', 'PATCH', work)
 }

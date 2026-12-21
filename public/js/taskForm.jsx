@@ -5,8 +5,11 @@ import { getTask, createTask, updateTask } from './taskService.js'
 
 function localDate(value) {
   if (!value) return ''
-  const d = new Date(value)
-  return new Date(+d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+  // datetime-local needs local time in the form YYYY-MM-DDTHH:mm.
+  const date = new Date(value)
+  const offsetMs = date.getTimezoneOffset() * 60000
+  const localTime = new Date(date.getTime() - offsetMs)
+  return localTime.toISOString().slice(0, 16)
 }
 
 export function Editor() {
@@ -33,7 +36,6 @@ function TaskForm({ task = {} }) {
 
   async function save(body) {
     // FormData gives us strings. The API expects numbers, an array and an ISO date.
-
     if (!locked) {
       body.estimatedHours = Number(body.estimatedHours)
       body.maxClaims = Number(body.maxClaims)

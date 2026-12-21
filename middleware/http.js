@@ -24,10 +24,13 @@ export function parse(schema, input) {
   }
   return parsed.data
 }
-export const validate = (schema) => (req, res, next) => {
-  req.body = parse(schema, req.body)
-  next()
+export function validate(schema) {
+  return function validateBody(req, res, next) {
+    req.body = parse(schema, req.body)
+    next()
+  }
 }
+
 export const id = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid id')
 export const username = z
   .string()
@@ -45,6 +48,16 @@ export function validateParams(router) {
   })
 }
 export const escapeRegex = (text) => text.replace(/[.*+?^$()|[\]\\]/g, '\\$&')
+
+// A skill filter matches a whole tag, even when the name contains symbols like C++.
+export function exactSkill(skill) {
+  return new RegExp('^' + escapeRegex(skill.trim()) + '$', 'i')
+}
+
+export function pageInfo(page, limit, total) {
+  return { page, limit, total, pages: Math.ceil(total / limit) }
+}
+
 export const pagination = z.object({
   page: z.coerce.number().int().min(1).max(1000000).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(10),
@@ -62,7 +75,7 @@ export async function list(res, query, { page, limit }, sort = { createdAt: -1, 
       .skip((page - 1) * limit)
       .limit(limit),
   ])
-  const meta = { total, page, limit, pages: Math.ceil(total / limit) }
+  const meta = pageInfo(page, limit, total)
   res.json({ success: true, data, meta })
 }
 export const limiter = (limit, minutes, keyGenerator) =>

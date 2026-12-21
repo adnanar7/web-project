@@ -2,6 +2,7 @@ import express from 'express'
 import {
   getMySubmissions,
   getSubmission,
+  decideApplication,
   submitWork,
   withdrawClaim,
   reviewSubmission,
@@ -15,6 +16,13 @@ validateParams(submissionsRouter)
 
 submissionsRouter.get('/mine', requireAuth, requireRole('student'), getMySubmissions)
 submissionsRouter.get('/:id', requireAuth, getSubmission)
+submissionsRouter.patch(
+  '/:id/application',
+  requireAuth,
+  requireRole('poster'),
+  validate(schemas.applicationDecision),
+  decideApplication,
+)
 submissionsRouter.patch(
   '/:id/submit',
   requireAuth,

@@ -246,6 +246,11 @@ export async function seed() {
       ],
       { session, ordered: true },
     )
+    await new User(
+      account('Sana Malik', 'recruiter', 'recruiter', {
+        organization: 'Indus Labs',
+      }),
+    ).save({ session })
     const posters = people.slice(1, 4),
       students = people.slice(4)
     const tasks = await Task.insertMany(
@@ -283,6 +288,8 @@ export async function seed() {
         task: task.id,
         student: students[j].id,
         status,
+        appliedAt: new Date(),
+        claimedAt: new Date(),
         submissionLink: delivered ? 'https://example.org/demo/' + i : undefined,
         note: delivered ? 'The linked demo includes my work and a short explanation.' : '',
         submittedAt: delivered ? new Date() : undefined,

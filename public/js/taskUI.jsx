@@ -1,11 +1,10 @@
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import {
   X,
   ArrowUpRight,
   ChevronDown,
   Bookmark,
-  Search,
   Clock3,
   Users,
   CalendarDays,
@@ -22,6 +21,7 @@ import {
   label,
   categories,
   Form,
+  SearchForm,
   Field,
   State,
   Pager,
@@ -29,7 +29,7 @@ import {
   Skills,
   Organization,
 } from './common.jsx'
-import { useSession, useData } from './hooks.jsx'
+import { useSession, useData, useFilters } from './hooks.jsx'
 import { getTasks } from './taskService.js'
 import hero from '../images/hero.svg'
 
@@ -45,7 +45,7 @@ export function Save({ task }) {
       aria-label={active ? 'Unsave task' : 'Save task'}
       onClick={() => toggle(task._id)}
     >
-      <Bookmark fill={active ? 'currentColor' : 'none'} />
+      <Bookmark fill={active ? 'currentColor' : 'noBookmarks'} />
     </button>
   )
 }
@@ -98,25 +98,22 @@ function Card({ task }) {
 
 export function Board({ bookmarks = false }) {
   const { saved } = useSession()
-  const [filters, show] = useState(false)
-  const [params, set] = useSearchParams()
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const { params, applyFilters, clearFilters } = useFilters()
   const search = params.get('search') || ''
   const category = params.get('category') || ''
   const sort = params.get('sort') || 'newest'
-  function applySearchFilter(changes) {
-    const next = new URLSearchParams(params)
-    for (const [k, v] of Object.entries({ page: '', ...changes }))
-      if (v) next.set(k, v)
-      else next.delete(k)
-    set(next)
-  }
+  let title = 'Open tasks'
+  if (search) title = 'Search results'
+  if (bookmarks) title = 'Saved tasks'
+
   const query = new URLSearchParams(params)
   query.set('limit', 12)
   if (bookmarks && saved.length) query.set('ids', saved.join(','))
-  const none = bookmarks && !saved.length
-  const data = useData(none ? null : getTasks, query.toString())
-  const result = none ? { data: [], meta: { total: 0 } } : data
-  const count = ['minHours', 'maxHours', 'skills'].filter((k) => params.get(k)).length
+  const noBookmarks = bookmarks && !saved.length
+  const data = useData(noBookmarks ? null : getTasks, query.toString())
+  const result = noBookmarks ? { data: [], meta: { total: 0 } } : data
+  const filterCount = ['minHours', 'maxHours', 'skills'].filter((k) => params.get(k)).length
   return (
     <>
       {!bookmarks && (
@@ -127,44 +124,34 @@ export function Board({ bookmarks = false }) {
               Small tasks. <em>Big proof.</em>
             </h1>
             <p>Take on real projects and build a verified portfolio.</p>
-            <form
-              className="search"
-              key={search}
-              onSubmit={(e) => {
-                e.preventDefault()
-                applySearchFilter({ search: e.target.search.value.trim() })
-              }}
-            >
-              <Search />
-              <input
-                name="search"
-                defaultValue={search}
-                type="search"
-                aria-label="Search tasks"
-                maxLength="100"
-                placeholder="Search tasks or skills…"
-              />
-              <button>Search</button>
-            </form>
+            <SearchForm
+              value={search}
+              onSearch={applyFilters}
+              label="Search tasks"
+              placeholder="Search tasks or skills…"
+            />
           </div>
         </section>
       )}
       <section className="board">
         <div className="between toolbar">
           <h2>
-            {bookmarks ? 'Saved tasks' : search ? 'Search results' : 'Open tasks'}
+            {title}
             {result.meta && <span>{result.meta.total}</span>}
           </h2>
           <div className="row">
-            <button className={'btn light ' + (count ? 'selected' : '')} onClick={() => show(true)}>
+            <button
+              className={'btn light ' + (filterCount ? 'selected' : '')}
+              onClick={() => setFiltersOpen(true)}
+            >
               <SlidersHorizontal />
-              Filters{count ? ' (' + count + ')' : ''}
+              Filters{filterCount ? ' (' + filterCount + ')' : ''}
             </button>
             <div className="sort">
               <select
                 aria-label="Sort tasks"
                 value={sort}
-                onChange={(e) => applySearchFilter({ sort: e.target.value })}
+                onChange={(e) => applyFilters({ sort: e.target.value })}
               >
                 <option value="newest">Newest first</option>
                 <option value="deadline">Due soonest</option>
@@ -181,7 +168,7 @@ export function Board({ bookmarks = false }) {
                   key={key}
                   className={category === key ? 'active' : ''}
                   aria-pressed={category === key}
-                  onClick={() => applySearchFilter({ category: key })}
+                  onClick={() => applyFilters({ category: key })}
                 >
                   <Icon />
                   {label(key) || 'All tasks'}
@@ -190,14 +177,14 @@ export function Board({ bookmarks = false }) {
             })}
           </div>
         </div>
-        {(search || count > 0) && (
+        {(search || filterCount > 0) && (
           <div className="row mb-5">
             {search && (
-              <button className="subtle" onClick={() => applySearchFilter({ search: '' })}>
+              <button className="subtle" onClick={() => applyFilters({ search: '' })}>
                 “{search}” <X />
               </button>
             )}
-            <button className="textlink" onClick={() => set({})}>
+            <button className="textlink" onClick={clearFilters}>
               Clear filters
             </button>
           </div>
@@ -205,7 +192,7 @@ export function Board({ bookmarks = false }) {
         <State
           result={result}
           empty={
-            none ? (
+            noBookmarks ? (
               <>
                 Bookmark a task and it will appear here while it’s open.{' '}
                 <Link className="textlink" to="/">
@@ -215,7 +202,7 @@ export function Board({ bookmarks = false }) {
             ) : (
               <>
                 No open tasks match these filters.{' '}
-                <button className="textlink" onClick={() => set({})}>
+                <button className="textlink" onClick={clearFilters}>
                   Reset filters
                 </button>
               </>
@@ -233,55 +220,62 @@ export function Board({ bookmarks = false }) {
         <Pager
           meta={result.meta}
           onPage={(page) => {
-            applySearchFilter({ page })
+            applyFilters({ page })
             document.querySelector('.board').scrollIntoView()
           }}
         />
       </section>
-      {filters && (
-        <Dialog title="Filter tasks" close={() => show(false)}>
-          <Form
-            onSave={(fields) => {
-              applySearchFilter(fields)
-              show(false)
-            }}
-            submit="Apply filters"
-            actions={
-              <button
-                className="subtle"
-                type="button"
-                onClick={() => {
-                  applySearchFilter({ skills: '', minHours: '', maxHours: '' })
-                  show(false)
-                }}
-              >
-                Reset
-              </button>
-            }
-          >
-            <Field
-              label="Skills (comma separated)"
-              name="skills"
-              defaultValue={params.get('skills') || ''}
-              placeholder="React, Figma"
-            />
-            <div className="pair">
-              {['minHours', 'maxHours'].map((key, i) => (
-                <Field
-                  key={key}
-                  label={i ? 'Maximum hours' : 'Minimum hours'}
-                  type="number"
-                  min="1"
-                  max="40"
-                  name={key}
-                  defaultValue={params.get(key) || ''}
-                  placeholder={i ? '40' : '1'}
-                />
-              ))}
-            </div>
-          </Form>
-        </Dialog>
+      {filtersOpen && (
+        <TaskFilters
+          params={params}
+          applyFilters={applyFilters}
+          close={() => setFiltersOpen(false)}
+        />
       )}
     </>
+  )
+}
+
+function TaskFilters({ params, applyFilters, close }) {
+  function saveFilters(fields) {
+    applyFilters(fields)
+    close()
+  }
+  function resetFilters() {
+    saveFilters({ skills: '', minHours: '', maxHours: '' })
+  }
+  return (
+    <Dialog title="Filter tasks" close={close}>
+      <Form
+        onSave={saveFilters}
+        submit="Apply filters"
+        actions={
+          <button className="subtle" type="button" onClick={resetFilters}>
+            Reset
+          </button>
+        }
+      >
+        <Field
+          label="Skills (comma separated)"
+          name="skills"
+          defaultValue={params.get('skills') || ''}
+          placeholder="React, Figma"
+        />
+        <div className="pair">
+          {['minHours', 'maxHours'].map((key, i) => (
+            <Field
+              key={key}
+              label={i ? 'Maximum hours' : 'Minimum hours'}
+              type="number"
+              min="1"
+              max="40"
+              name={key}
+              defaultValue={params.get(key) || ''}
+              placeholder={i ? '40' : '1'}
+            />
+          ))}
+        </div>
+      </Form>
+    </Dialog>
   )
 }

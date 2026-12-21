@@ -29,6 +29,14 @@ const schema = new Schema(
   },
   { timestamps: true },
 )
+// Only the poster's dashboard populates this count.
+schema.virtual('pendingCount', {
+  ref: 'Submission',
+  localField: '_id',
+  foreignField: 'task',
+  match: { status: 'pending' },
+  count: true,
+})
 schema.index({ status: 1, deadline: 1 })
 schema.index({ poster: 1, status: 1 })
 schema.index({ category: 1 })

@@ -29,6 +29,6 @@ export function deleteTask(id) {
   return api('/tasks/' + id, 'DELETE')
 }
 
-export function claimTask(id) {
-  return api('/tasks/' + id + '/claim', 'POST')
+export function applyForTask(id, fields) {
+  return api('/tasks/' + id + '/claim', 'POST', fields)
 }

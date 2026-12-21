@@ -8,6 +8,7 @@ import { Auth } from './login.jsx'
 import { Settings, Profile } from './account.jsx'
 import { Portfolio, Entry } from './portfolio.jsx'
 import { Discover } from './discover.jsx'
+import { Shortlist, Invitations } from './recruitment.jsx'
 import { Board } from './taskUI.jsx'
 import { Task, Posted } from './tasks.jsx'
 import { Editor } from './taskForm.jsx'
@@ -27,12 +28,12 @@ function How() {
       <div className="cards">
         {[
           [
-            'Claim a task',
-            'Pick a project that matches your skills and schedule. You can have up to three active claims.',
+            'Apply for a task',
+            'Choose a project and send the poster a short message if you like. Check My work for their decision.',
           ],
           [
             'Share your work',
-            'Submit a link before the deadline. A verified poster reviews it and can ask for up to two revisions.',
+            'Once accepted, submit a link before the deadline. You can have up to three active tasks. Posters can request two revisions.',
           ],
           [
             'Build your portfolio',
@@ -50,17 +51,28 @@ function How() {
         <h2>Have a project for a student?</h2>
         <p>
           Register as a poster. Once an admin verifies your organization, publish a task of 1–40
-          hours for up to five students.
+          hours for up to five students. Review applicant portfolios and accept students to reserve
+          their places.
         </p>
         <Link className="btn" to="/register?role=poster">
           Register as a poster <ArrowUpRight />
+        </Link>
+      </div>
+      <div className="panel stack">
+        <h2>Hiring for your team?</h2>
+        <p>
+          Explore approved projects in Discover Talent, shortlist students and send internship or
+          job invitations. Students can accept or decline in Invitations.
+        </p>
+        <Link className="btn" to="/register?role=recruiter">
+          Register as a recruiter <ArrowUpRight />
         </Link>
       </div>
     </div>
   )
 }
 
-function Protected({ role }) {
+function Protected({ roles }) {
   const { me } = useSession()
   if (!me)
     return (
@@ -68,8 +80,65 @@ function Protected({ role }) {
         <SignInLink>Log in to continue</SignInLink>
       </div>
     )
-  if (role && me.role !== role) return <Navigate to="/" replace />
+  if (roles && !roles.includes(me.role)) return <Navigate to="/" replace />
   return <Outlet />
+}
+
+function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/" element={<Board />} />
+      <Route path="/discover" element={<Discover />} />
+      <Route path="/saved" element={<Board bookmarks />} />
+      <Route path="/how" element={<How />} />
+      <Route path="/login" element={<Auth />} />
+      <Route path="/register" element={<Auth register />} />
+      <Route path="/tasks/:id" element={<Task />} />
+      <Route path="/users/:username" element={<Profile />} />
+      <Route path="/portfolio/:username" element={<Portfolio />} />
+      <Route path="/entries/:id" element={<Entry />} />
+      <Route element={<Protected />}>
+        <Route path="/settings" element={<Settings />} />
+        <Route path="/reports" element={<Reports />} />
+        <Route path="/submissions/:id" element={<Submission />} />
+      </Route>
+
+      <Route element={<Protected roles={['student']} />}>
+        <Route path="/submissions" element={<Submissions />} />
+      </Route>
+
+      <Route element={<Protected roles={['recruiter']} />}>
+        <Route path="/shortlist" element={<Shortlist />} />
+      </Route>
+      <Route element={<Protected roles={['student', 'recruiter']} />}>
+        <Route path="/invitations" element={<Invitations />} />
+      </Route>
+
+      <Route element={<Protected roles={['poster']} />}>
+        <Route path="/tasks/new" element={<Editor />} />
+        <Route path="/tasks/:id/edit" element={<Editor />} />
+        <Route path="/posted" element={<Posted />} />
+      </Route>
+
+      <Route element={<Protected roles={['admin']} />}>
+        <Route path="/admin" element={<Admin />} />
+        <Route path="/admin/users" element={<Users />} />
+        <Route path="/admin/reports" element={<Reports admin />} />
+      </Route>
+
+      <Route
+        path="*"
+        element={
+          <div className="panel center">
+            Page not found.{' '}
+            <Link className="textlink" to="/">
+              Browse tasks
+            </Link>
+          </div>
+        }
+      />
+    </Routes>
+  )
 }
 
 function App() {
@@ -92,7 +161,12 @@ function App() {
     }
   }, [toast])
   function toggle(id) {
-    const next = saved.includes(id) ? saved.filter((v) => v !== id) : [id, ...saved].slice(0, 50)
+    let next
+    if (saved.includes(id)) {
+      next = saved.filter((taskId) => taskId !== id)
+    } else {
+      next = [id, ...saved].slice(0, 50)
+    }
     localStorage.setItem('pow-saved', JSON.stringify(next))
     setSaved(next)
   }
@@ -101,51 +175,7 @@ function App() {
     <Session.Provider value={{ me, setMe, notify, saved, toggle }}>
       <Header />
       <main className="wrap">
-        <Routes>
-          <Route path="/" element={<Board />} />
-          <Route path="/discover" element={<Discover />} />
-          <Route path="/saved" element={<Board bookmarks />} />
-          <Route path="/how" element={<How />} />
-          <Route path="/login" element={<Auth />} />
-          <Route path="/register" element={<Auth register />} />
-          <Route path="/tasks/:id" element={<Task />} />
-          <Route path="/users/:username" element={<Profile />} />
-          <Route path="/portfolio/:username" element={<Portfolio />} />
-          <Route path="/entries/:id" element={<Entry />} />
-          <Route element={<Protected />}>
-            <Route path="/settings" element={<Settings />} />
-            <Route path="/reports" element={<Reports />} />
-            <Route path="/submissions/:id" element={<Submission />} />
-          </Route>
-
-          <Route element={<Protected role="student" />}>
-            <Route path="/submissions" element={<Submissions />} />
-          </Route>
-
-          <Route element={<Protected role="poster" />}>
-            <Route path="/tasks/new" element={<Editor />} />
-            <Route path="/tasks/:id/edit" element={<Editor />} />
-            <Route path="/posted" element={<Posted />} />
-          </Route>
-
-          <Route element={<Protected role="admin" />}>
-            <Route path="/admin" element={<Admin />} />
-            <Route path="/admin/users" element={<Users />} />
-            <Route path="/admin/reports" element={<Reports admin />} />
-          </Route>
-
-          <Route
-            path="*"
-            element={
-              <div className="panel center">
-                Page not found.{' '}
-                <Link className="textlink" to="/">
-                  Browse tasks
-                </Link>
-              </div>
-            }
-          />
-        </Routes>
+        <AppRoutes />
       </main>
       <footer className="wrap between">
         <Logo />

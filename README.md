@@ -2,7 +2,7 @@
 
 A student micro-internship marketplace for CSC336 Web Technologies, BAI 5A. Students complete small projects for verified organizations and share a portfolio of approved work.
 
-[Viva walkthrough](docs/VIVA.md) · [Project report (PDF)](docs/ProofOfWork.pdf) · [Editable report source](docs/report.html) · [GitHub repository](https://github.com/adnanar7/web-project)
+[Complete project explanation](docs/PROJECT_EXPLANATION.md) · [Viva walkthrough](docs/VIVA.md) · [Project report (PDF)](docs/ProofOfWork.pdf) · [Editable report source](docs/report.html) · [GitHub repository](https://github.com/adnanar7/web-project)
 
 ![Public task board](docs/screens/board.png)
 
@@ -28,7 +28,7 @@ npm start
 
 On Windows, use `npm.cmd` if PowerShell blocks npm.ps1. The first run without a configured database downloads MongoDB 7.0.24 from the MongoDB distribution service (about 600 MB on Windows). It starts a single-node replica set on loopback, normally on port 27173. The binary is cached under `.local/bin`, and WiredTiger persists the database under `.local/data`. Both paths are ignored by Git. Use Ctrl+C to shut down and keep just one app instance running against that directory.
 
-An empty local database receives one admin, three verified posters, eight students, 21 tasks, submissions in all six states, four portfolio entries and a report. Seed deadlines are relative to the first launch. Run `npm run seed` to populate an empty database manually. The script refuses to replace existing data unless called with `npm run seed -- --reset`. That flag deletes all records in the five application collections in the configured database. Only use it on a disposable demo database with the server stopped.
+An empty local database receives one admin, three verified posters, one recruiter, eight students, 21 tasks, sample claims and reviews, four portfolio entries and a report. Seed deadlines are relative to the first launch. Run `npm run seed` to populate an empty database manually. The script refuses to replace existing data unless called with `npm run seed -- --reset`. That flag deletes all records in the six application collections in the configured database. Only use it on a disposable demo database with the server stopped.
 
 ## Demonstration
 
@@ -36,18 +36,22 @@ All seeded accounts use the local demo password **Proof123!**. The application a
 
 | Account | What to try |
 | --- | --- |
-| student5@proof.test | Fresh student with capacity to claim tasks |
+| student5@proof.test | Fresh student who can apply for tasks |
 | student@proof.test | Three active claims, one revision request, three approved entries |
 | poster@proof.test | Orbit Studio, with work to review |
 | stackline@proof.test | Stackline poster |
 | datawave@proof.test | Datawave poster |
+| recruiter@proof.test | Indus Labs recruiter on a freshly seeded database |
 | admin@proof.test | Verification, account management, reports and statistics |
 
 1. Open separate browser profiles or sign out between roles using the initial at the top right. Log in as the Orbit Studio poster. Publish a task with a future deadline.
-2. Log in as student5 and claim that task. Open **My work**, choose the claim and submit an HTTP or HTTPS link.
-3. As the poster, open **My tasks**, select the task and the student's submission. Request a revision with feedback. Resubmit as the student, then approve as the poster with a rating.
-4. Visit [/portfolio/student5](http://localhost:5000/portfolio/student5) as a guest. Hide the entry as its owner and refresh the guest view. An existing example is [/portfolio/student](http://localhost:5000/portfolio/student).
-5. Register a new poster and verify it under **Users** as admin. Open **Reports** for the demo report. A signed-in user can also report a task or an account from the relevant detail page.
+2. Log in as student5. Open the task, add an optional message and click **Apply for task**. The application appears in **My work** with **Pending approval**.
+3. As the poster, open **My tasks**, select the task and click **Review application**. Check the applicant's skills, public ratings and portfolio. Click **Accept application** to reserve a place or **Reject application** to decline.
+4. After acceptance, the student can click **Check status** and submit an HTTP or HTTPS link. The poster can now request changes, reject the work or approve it with a rating.
+5. Visit [/portfolio/student5](http://localhost:5000/portfolio/student5) as a guest. Hide the entry as its owner and refresh the guest view. An existing example is [/portfolio/student](http://localhost:5000/portfolio/student).
+6. Register a new poster and verify it under **Users** as admin. Open **Reports** for the demo report. A signed-in user can also report a task or an account from the relevant detail page.
+
+A pending application uses no slot. If the task fills, pending applicants can wait for a place to reopen. Closing the task ends pending applications. Existing accepted claims remain usable until the deadline. Accepting an application never creates a portfolio entry. Only approving the delivered work does that.
 
 Saved task IDs are stored per browser, independent of login. Only open tasks are shown in Saved. Work links stay between the student, poster and authorized admins. Portfolios display snapshots of approved work and the poster’s assessment. Hours come from task estimates.
 
@@ -60,6 +64,15 @@ Search by name, username, headline, project, organization or skill. Use `@studen
 Students can set or clear an optional public headline of up to 100 characters under **My profile**. Existing accounts can leave it blank. Hiding a portfolio entry removes it from the feed on the next request. Inactive students are excluded.
 
 ![Discover Talent](docs/screens/discover.png)
+
+## Recruiter walkthrough
+
+1. [Register as a recruiter](http://localhost:5000/register?role=recruiter) and enter an organization. Existing databases can keep all their records. The sample recruiter is included only on a fresh seed.
+2. In **Discover Talent**, search by student, skill or rating. Open a portfolio, or choose **Add to shortlist** directly on a project. Multiple projects by one student share one shortlist entry.
+3. Choose **Invite** on a project, portfolio or [shortlist](http://localhost:5000/shortlist). Select an internship or job, enter the position and message, and optionally include a reply email.
+4. In another browser profile, sign in as that student and open [Invitations](http://localhost:5000/invitations). Accept or decline the invitation. In the recruiter's **Invitations**, refresh to see the decision.
+
+Recruiters supply their own organization details. Only the sender and recipient can read the invitation. Account emails stay private. One invitation can be pending per recruiter and student at a time. Accepting expresses interest and does not create a task, a portfolio entry or an employment contract.
 
 ## Configuration
 
@@ -79,9 +92,9 @@ This is a local course demo. For an external deployment configure secrets, HTTPS
 
 - `public/index.html` loads `public/js/index.jsx`. Vite treats `public/` as the React source root. The compiled site is in `dist/`.
 - `public/js/` pairs React screens with service files. For example, `taskUI.jsx` displays the board and `taskService.js` sends requests through `api.js`. Styles and artwork live in `public/css/` and `public/images/`.
-- `app.js` mounts seven resource routers at `/api/v1`. The 35 endpoints and their permissions are listed on pages 4–5 of the PDF.
+- `app.js` mounts eight resource routers at `/api/v1`. The PDF covers all 42 endpoints, including the six recruitment endpoints on the final page.
 - `middleware/` handles JWTs, roles, validation, request limits, sanitization, errors and pagination.
-- `controllers/` contains named request handlers such as `loginUser` and `claimTask`. Each route imports its controller directly. `models/` defines five indexed Mongoose schemas.
+- `controllers/` contains named request handlers such as `loginUser` and `applyForTask` and `decideApplication`. Each route imports its controller directly. `models/` defines six indexed Mongoose schemas.
 - `db/db.js` opens a shared MongoDB connection. `seed/` contains the demonstration data.
 
 ## Verification and report generation
