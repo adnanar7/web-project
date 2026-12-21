@@ -16,6 +16,8 @@ export async function getUser(req, res, next) {
 
 export async function updateProfile(req, res, next) {
   try {
+    if (req.body.headline !== undefined)
+      check(req.user.role === 'student', 403, 'Only students can set a headline')
     Object.assign(req.user, req.body)
     res.json({ success: true, data: publicUser(await req.user.save()) })
   } catch (err) {

@@ -22,6 +22,12 @@ function Proof({ entry, owner, reload, detail }) {
         {date(entry.approvedAt)} · {entry.hoursSpent} hrs · {label(entry.category)}
       </p>
       <Skills items={entry.skillsDemonstrated} />
+      {detail && entry.brief && (
+        <div>
+          <b>Project brief</b>
+          <p className="whitespace-pre-wrap">{entry.brief}</p>
+        </div>
+      )}
       {entry.posterFeedback && <blockquote>“{entry.posterFeedback}”</blockquote>}
       {owner && (
         <div className="between">
@@ -92,7 +98,16 @@ export function Portfolio() {
               </div>
             </section>
             {me?._id === profile._id && (
-              <small>Your totals include hidden entries. Visitors only see public work.</small>
+              <small>
+                Your totals include hidden entries. Only public entries appear in{' '}
+                <Link className="textlink" to="/discover">
+                  Discover Talent
+                </Link>
+                .{' '}
+                <Link className="textlink" to="/settings">
+                  Edit your headline
+                </Link>
+              </small>
             )}
             <div className="cards">
               {entries.map((entry) => (

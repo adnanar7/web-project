@@ -1,5 +1,9 @@
 import { api } from './api.js'
 
+export function getTalentFeed(query) {
+  return api('/portfolios/public/feed?' + query)
+}
+
 export function getPortfolio(username, page) {
   return api('/portfolios/' + username + '?page=' + page + '&limit=6')
 }

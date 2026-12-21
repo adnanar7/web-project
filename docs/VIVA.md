@@ -56,6 +56,16 @@ A student can demonstrate experience by completing a small project for a verifie
 
 **What does an error mean?** 400 means invalid input, 401 means login is required or expired, 403 means permission denied, 404 means missing or hidden, 409 means a conflict and 429 means the request limit was reached.
 
+## How does Discover Talent work?
+
+Open [Discover Talent](http://localhost:5000/discover) as a guest. Search for `@student`, select **Design** and apply the filter. Open the project to read the brief or click the student's name to see their full public portfolio.
+
+1. [discover.jsx](../public/js/discover.jsx) stores the filters in the URL and asks [portfolioService.js](../public/js/portfolioService.js) for six projects at a time.
+2. [getTalentFeed](../controllers/portfoliosController.js) uses MongoDB aggregation. Each public approval already has a portfolio entry, so publishing a second copy is unnecessary.
+3. `$match` filters projects, `$sort` orders them and `$lookup` finds the student. `$unwind` turns the single matching student into an object. The next filter excludes inactive students and checks the search text.
+4. `$project` keeps the public fields. `$facet` returns one page and counts all matches for pagination. Private links and submission notes stay out of the feed.
+5. A student can update the headline under **My profile**. The feed reads it from the student account. Hiding an entry removes it from the next feed request, including for the owner.
+
 ## Three-minute demo
 
 1. Run `npm run dev`. Open [the task board](http://localhost:5000). Show search and the browser's Network tab.

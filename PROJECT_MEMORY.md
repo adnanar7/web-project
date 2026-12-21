@@ -32,6 +32,9 @@ With no `MONGO_URI`, a local MongoDB replica set starts automatically. The first
 | Task lifecycle | `controllers/tasksController.js` handles availability, ownership, capacity and the three-active-claim limit. `controllers/submissionsController.js` handles delivery, up to two revisions, withdrawal, rejection and approval. |
 | Approval | The task owner approves a submission with a rating. A transaction saves the approval and the snapshot from `models/PortfolioEntry.js` together. A unique submission reference prevents duplicate records. Students control visibility only. |
 | Portfolio | `controllers/portfoliosController.js` retrieves entries and calculates totals across pages. `public/js/portfolio.jsx` displays the portfolio and individual entries with a copy-link button. |
+| Discover Talent | `public/js/discover.jsx` uses `portfolioService.js` to request `GET /api/v1/portfolios/public/feed`. The public page is `/discover`. Each post comes from a public portfolio entry belonging to an active student. |
+
+Students edit an optional public headline in **My profile**. It can contain up to 100 characters. The feed, profile and portfolio show the current headline. Use initials instead of photos. No migration or reseeding is needed. Search supports exact @usernames or partial matches on name, username, headline, title, skill and organization. Filters apply to project category, demonstrated skill and minimum rating. Public project details include the current task brief unless the task was removed.
 
 ## Privacy checks
 
@@ -42,5 +45,5 @@ With no `MONGO_URI`, a local MongoDB replica set starts automatically. The first
 
 - `npm test` runs the API tests. `npm run test:browser` builds the site and runs Chrome on port 5187. Both use isolated test databases. Browser screenshots go into `docs/screens`.
 - `npm run report` checks the screenshots and footer spacing, then generates [the PDF](docs/ProofOfWork.pdf) from [report.html](docs/report.html).
-- The seven API test groups, browser workflow and PDF checks passed on 21 December 2026. See [the viva guide](docs/VIVA.md) for a short walkthrough.
+- See [the viva guide](docs/VIVA.md) for a short walkthrough, including the feed query and privacy rules.
 - Team names and registration numbers remain blank in the report. Fill the team element when those details are available and regenerate the PDF. This is a local demo. No public deployment is configured.

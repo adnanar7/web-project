@@ -231,6 +231,12 @@ export async function seed() {
         ].map((name, i) =>
           account(name, i ? 'student' + (i + 1) : 'student', 'student', {
             institution: 'COMSATS University Islamabad',
+            headline: [
+              'Frontend developer · React & UI design',
+              'Research assistant',
+              'Student researcher',
+              'Data analyst · SQL & Tableau',
+            ][i],
             skills: i ? ['Research'] : ['React', 'Figma', 'Python'],
             bio: i
               ? ''

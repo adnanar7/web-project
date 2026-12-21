@@ -13,6 +13,7 @@ const schema = new Schema(
     password: { type: String, required: true, select: false },
     role: { type: String, enum: ['student', 'poster', 'admin'], default: 'student' },
     bio: { type: String, maxlength: 300, default: '' },
+    headline: { type: String, trim: true, maxlength: 100 },
     skills: { type: [{ type: String, maxlength: 30 }], validate: (arr) => arr.length <= 15 },
     institution: { type: String, maxlength: 80 },
     organization: {
@@ -31,4 +32,4 @@ const schema = new Schema(
 schema.index({ role: 1, isVerified: 1 })
 export const User = model('User', schema)
 export const summary = 'name username role organization institution isVerified'
-export const profile = summary + ' bio skills createdAt'
+export const profile = summary + ' headline bio skills createdAt'

@@ -19,6 +19,7 @@ const schema = new Schema(
   { timestamps: true },
 )
 schema.index({ student: 1, approvedAt: -1 })
+schema.index({ isPublic: 1, approvedAt: -1, _id: -1 })
 export const PortfolioEntry = model('PortfolioEntry', schema)
 export function snapshot(task, sub, poster) {
   return {

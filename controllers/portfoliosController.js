@@ -1,6 +1,80 @@
+import { z } from 'zod'
 import { User, profile } from '../models/User.js'
+import { categories, Task } from '../models/Task.js'
 import { PortfolioEntry } from '../models/PortfolioEntry.js'
-import { check, pageQuery } from '../middleware/http.js'
+import { check, escapeRegex, pageQuery } from '../middleware/http.js'
+
+export async function getTalentFeed(req, res, next) {
+  try {
+    const { page, limit, category, skill, minRating, search, sort } = pageQuery(req, {
+      category: z.enum(categories).optional(),
+      skill: z.string().trim().min(1).max(30).optional(),
+      minRating: z.coerce.number().int().min(1).max(5).optional(),
+      search: z.string().trim().max(100).optional(),
+      sort: z.enum(['recent', 'rating']).default('recent'),
+    })
+    const projects = { isPublic: true }
+    if (category) projects.category = category
+    if (minRating) projects.rating = { $gte: minRating }
+    if (skill) projects.skillsDemonstrated = new RegExp('^' + escapeRegex(skill) + '$', 'i')
+
+    const students = { 'student.isActive': true, 'student.role': 'student' }
+    if (search?.startsWith('@')) {
+      students['student.username'] = search.slice(1).toLowerCase()
+    } else if (search) {
+      const pattern = new RegExp(escapeRegex(search), 'i')
+      students.$or = [
+        'student.name',
+        'student.username',
+        'student.headline',
+        'title',
+        'skillsDemonstrated',
+        'posterOrganization',
+      ].map((field) => ({ [field]: pattern }))
+    }
+
+    const newest = { approvedAt: -1, _id: -1 }
+    // Filter out inactive students before counting or paging. Only return public fields.
+    const [feed] = await PortfolioEntry.aggregate([
+      { $match: projects },
+      { $sort: sort === 'rating' ? { rating: -1, ...newest } : newest },
+      { $lookup: { from: 'users', localField: 'student', foreignField: '_id', as: 'student' } },
+      { $unwind: '$student' },
+      { $match: students },
+      {
+        $project: {
+          'student.name': 1,
+          'student.username': 1,
+          'student.headline': 1,
+          'student.institution': 1,
+          title: 1,
+          category: 1,
+          skillsDemonstrated: 1,
+          approvedAt: 1,
+          rating: 1,
+          hoursSpent: 1,
+          posterOrganization: 1,
+          posterFeedback: 1,
+        },
+      },
+      {
+        $facet: {
+          data: [{ $skip: (page - 1) * limit }, { $limit: limit }],
+          counts: [{ $count: 'total' }],
+        },
+      },
+    ])
+    const total = feed.counts[0]?.total || 0
+    res.set('Cache-Control', 'no-store')
+    res.json({
+      success: true,
+      data: feed.data,
+      meta: { page, limit, total, pages: Math.ceil(total / limit) },
+    })
+  } catch (err) {
+    next(err)
+  }
+}
 
 export async function getPortfolio(req, res, next) {
   try {
@@ -65,7 +139,10 @@ export async function getEntry(req, res, next) {
       404,
       'Entry not found',
     )
-    res.json({ success: true, data: item })
+    const task = await Task.findOne({ _id: item.task, status: { $ne: 'removed' } }).select(
+      'description',
+    )
+    res.json({ success: true, data: { ...item.toObject(), brief: task?.description } })
   } catch (err) {
     next(err)
   }

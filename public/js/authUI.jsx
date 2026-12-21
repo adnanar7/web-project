@@ -41,6 +41,7 @@ export function Header() {
         <Logo />
         <nav className={menu ? 'open' : ''} onClick={() => setMenu(false)}>
           <NavLink to="/">Task board</NavLink>
+          <NavLink to="/discover">Discover Talent</NavLink>
           {me?.role === 'student' && (
             <>
               <NavLink to="/submissions">My work</NavLink>

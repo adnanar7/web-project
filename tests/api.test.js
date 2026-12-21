@@ -9,6 +9,7 @@ import { Submission } from '../models/Submission.js'
 import { User } from '../models/User.js'
 import { PortfolioEntry } from '../models/PortfolioEntry.js'
 const url = '/api/v1'
+const feed = url + '/portfolios/public/feed'
 const app = createApp()
 const guest = request(app)
 const data = (r) => r.body.data
@@ -53,6 +54,49 @@ test('portfolio totals include visible work across all pages', async () => {
   assert.equal(stats.totalHours, 19)
   assert.equal(stats.averageRating, 4.67)
   assert.ok(stats.topSkills.includes('Figma'))
+})
+
+test('talent feed searches public projects and paginates active students only', async () => {
+  const first = await guest.get(feed + '?limit=2&sort=rating').expect(200)
+  assert.equal(first.body.meta.total, 4)
+  assert.equal(first.body.meta.pages, 2)
+  const second = await guest.get(feed + '?limit=2&sort=rating&page=2').expect(200)
+  const entries = [...data(first), ...data(second)]
+  assert.deepEqual(
+    entries.map((e) => e.rating),
+    [5, 5, 5, 4],
+  )
+  assert.equal(new Set(entries.map((e) => e._id)).size, 4)
+  for (const entry of entries) {
+    assert.deepEqual(Object.keys(entry.student).sort(), [
+      'headline',
+      'institution',
+      'name',
+      'username',
+    ])
+    assert.ok(!('submission' in entry || 'submissionLink' in entry || 'note' in entry))
+  }
+  const filtered = await guest
+    .get(feed + '?category=design&skill=figma&minRating=5&search=Zara')
+    .expect(200)
+  assert.deepEqual(
+    data(filtered).map((e) => e.title),
+    ['Design a mentor directory'],
+  )
+  assert.equal(data(await guest.get(feed + '?search=%40STUDENT').expect(200)).length, 3)
+  assert.equal(data(await guest.get(feed + '?search=pandas').expect(200)).length, 1)
+  assert.equal(data(await guest.get(feed + '?search=%5B').expect(200)).length, 0)
+  await guest.get(feed + '?minRating=6').expect(400)
+  await guest.get(feed + '?sort=invalid').expect(400)
+  const account = await User.findOne({ username: 'student4' })
+  await User.updateOne({ _id: account._id }, { isActive: false })
+  try {
+    const active = await guest.get(feed + '?limit=1').expect(200)
+    assert.equal(active.body.meta.total, 3)
+    assert.equal(data(active)[0].student.username, 'student')
+  } finally {
+    await User.updateOne({ _id: account._id }, { isActive: true })
+  }
 })
 
 test('registration, validation, password, profile and verification', async () => {
@@ -187,11 +231,30 @@ test('last slot is exclusive, withdrawal, reclaim, revisions, approval and visib
     .send({ decision: 'approve', rating: 5 })
     .expect(409)
   const username = data(await guest.get(entry).expect(200)).student.username
+  assert.equal(data(await guest.get(feed).expect(200))[0]._id, approved.portfolioEntryId)
+  const headline = 'Accessible web developer'
+  await owner
+    .put(url + '/users/me')
+    .send({ headline: 'x'.repeat(101) })
+    .expect(400)
+  await poster
+    .put(url + '/users/me')
+    .send({ headline })
+    .expect(403)
+  await owner
+    .put(url + '/users/me')
+    .send({ headline })
+    .expect(200)
+  const match = data(await guest.get(feed + '?search=accessible').expect(200))
+  assert.equal(match[0].student.headline, headline)
+  assert.equal(match[0].student.username, username)
+  assert.equal(data(await guest.get(url + '/portfolios/' + username)).profile.headline, headline)
   await owner
     .patch(entry + '/visibility')
     .send({ isPublic: false })
     .expect(200)
   await guest.get(entry).expect(404)
+  assert.equal(data(await owner.get(feed + '?search=@' + username).expect(200)).length, 0)
   assert.equal(data(await guest.get(url + '/portfolios/' + username)).stats.total, 0)
   assert.equal(data(await owner.get(url + '/portfolios/' + username)).stats.totalHours, 4)
   await admin.delete(url + '/admin/tasks/' + id).expect(200)

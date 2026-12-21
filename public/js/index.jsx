@@ -7,6 +7,7 @@ import { Logo, Header } from './authUI.jsx'
 import { Auth } from './login.jsx'
 import { Settings, Profile } from './account.jsx'
 import { Portfolio, Entry } from './portfolio.jsx'
+import { Discover } from './discover.jsx'
 import { Board } from './taskUI.jsx'
 import { Task, Posted } from './tasks.jsx'
 import { Editor } from './taskForm.jsx'
@@ -35,7 +36,7 @@ function How() {
           ],
           [
             'Build your portfolio',
-            'Approved work earns a rating and a verified entry. Choose what to show and share your portfolio link.',
+            'Approved projects appear in Discover Talent. Hide individual entries from your portfolio to keep them private.',
           ],
         ].map(([title, text], i) => (
           <div className="panel stack" key={title}>
@@ -102,6 +103,7 @@ function App() {
       <main className="wrap">
         <Routes>
           <Route path="/" element={<Board />} />
+          <Route path="/discover" element={<Discover />} />
           <Route path="/saved" element={<Board bookmarks />} />
           <Route path="/how" element={<How />} />
           <Route path="/login" element={<Auth />} />

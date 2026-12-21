@@ -111,8 +111,11 @@ label.field {
   font-weight: 450;
 }
 .wrap {
-  width: min(1200px, 90%);
+  width: min(1920px, 90%);
   margin: auto;
+}
+main.wrap:not(:has(.board)) {
+  max-width: 1200px;
 }
 main.wrap {
   padding: 32px 0 70px;
@@ -389,7 +392,7 @@ nav .active:after {
   color: white;
   display: flex;
   align-items: center;
-  padding: clamp(34px, 3.6vw, 52px) 4.2%;
+  padding: clamp(34px, 3.6vw, 68px) 4.2%;
 }
 .hero > div {
   position: relative;
@@ -397,7 +400,7 @@ nav .active:after {
   z-index: 1;
 }
 .hero h1 {
-  font-size: clamp(38px, 4.25vw, 58px);
+  font-size: clamp(38px, 4.25vw, 76px);
   font-weight: 800;
   line-height: 1.12;
   letter-spacing: -0.048em;
@@ -407,7 +410,7 @@ nav .active:after {
   font-style: normal;
 }
 .hero p {
-  font-size: clamp(15px, 1.4vw, 18px);
+  font-size: clamp(15px, 1.4vw, 21px);
   color: #f4f6ff;
   margin: 12px 0 26px;
   letter-spacing: -0.012em;
@@ -443,6 +446,8 @@ nav .active:after {
   box-shadow: 0 0 0 3px #b3c4ff;
 }
 .search button {
+  flex: none;
+  white-space: nowrap;
   background: var(--lime);
   padding: 0 27px;
   height: 44px;
@@ -455,6 +460,9 @@ nav .active:after {
 }
 .hero + .board {
   margin-top: 36px;
+}
+.board .toolbar {
+  row-gap: 0;
 }
 .toolbar h2 {
   display: flex;
@@ -484,6 +492,7 @@ nav .active:after {
   width: 16px;
 }
 .categories {
+  width: 100%;
   gap: 10px;
   flex-wrap: wrap;
   margin: 21px 0 25px;
@@ -505,6 +514,43 @@ nav .active:after {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 20px;
+}
+@media (min-width: 1334px) {
+  .hero .search {
+    max-width: min(40vw, 740px);
+  }
+}
+@media (min-width: 1640px) {
+  .board .cards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 24px;
+  }
+  .board .toolbar {
+    gap: 18px;
+    margin-bottom: 26px;
+  }
+  .board .toolbar > .row {
+    order: 1;
+  }
+  .categories {
+    width: auto;
+    margin: 0;
+  }
+  .board .card {
+    padding: 26px 26px 22px;
+  }
+  .board .card h3 {
+    font-size: clamp(19px, 1.16vw, 22px);
+  }
+  .board .org,
+  .board .textlink {
+    font-size: 15px;
+  }
+  .board .facts,
+  .board .cat,
+  .board .tags span {
+    font-size: 14px;
+  }
 }
 .card {
   display: flex;
@@ -592,6 +638,7 @@ nav .active:after {
   display: none;
 }
 .tags span,
+.tags button,
 .status {
   background: #f1f3f8;
   color: #485064;
@@ -791,6 +838,206 @@ blockquote {
 .toast svg {
   color: var(--lime);
 }
+.discover {
+  max-width: 1080px;
+  margin: auto;
+  gap: 28px;
+}
+.talent-banner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--blue);
+  border-radius: 22px;
+  padding: 36px 4%;
+  gap: 24px;
+  color: white;
+}
+.talent-banner::before,
+.talent-banner::after {
+  content: '';
+  position: absolute;
+  border: 19px solid #ffffff21;
+  width: 200px;
+  height: 390px;
+  border-radius: 50%;
+  left: 43%;
+  top: -110px;
+  transform: rotate(36deg);
+  z-index: -1;
+}
+.talent-banner::after {
+  left: 50%;
+  transform: rotate(62deg);
+}
+.talent-banner h1 {
+  font-size: clamp(32px, 4vw, 46px);
+}
+.talent-banner em {
+  color: var(--lime);
+  font-style: normal;
+}
+.talent-banner p {
+  margin-top: 6px;
+  color: #f4f6ff;
+}
+.talent-banner .search {
+  width: 48%;
+}
+.talent-banner .search input {
+  flex: 1;
+}
+.talent-layout {
+  display: grid;
+  grid-template-columns: minmax(240px, 27%) minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+.talent-filters {
+  padding: 22px;
+  position: sticky;
+  top: 20px;
+}
+.talent-filters h2 {
+  font-size: 20px;
+}
+.talent-filters form {
+  margin-top: 22px;
+}
+.talent-filters .btn {
+  width: 100%;
+}
+.show-filters {
+  display: none;
+}
+.talent-feed .toolbar h2 {
+  font-size: 24px;
+}
+.project-post {
+  gap: 16px;
+}
+.post-author {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: start;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.post-author .avatar {
+  width: 48px;
+  height: 48px;
+  font-size: 17px;
+}
+.student-link b {
+  font-size: 17px;
+}
+.student-link span {
+  margin-left: 5px;
+  color: var(--blue);
+  font-weight: 550;
+}
+.post-author time {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.post-project {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.post-project h3 {
+  font-size: 21px;
+}
+.post-meta {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  gap: 6px 16px;
+}
+.post-meta .row {
+  color: var(--ink);
+  font-weight: 600;
+  gap: 5px;
+  flex-wrap: nowrap;
+}
+.project-post .tags button:hover {
+  background: #e7edff;
+  color: var(--blue);
+}
+.project-post .cardfoot {
+  border-top: 0;
+  padding-top: 2px;
+}
+.project-post .btn.light {
+  color: var(--blue);
+  border-color: #cdd5ff;
+  background: #f4f6ff;
+}
+.project-post .btn.light:hover {
+  background: #e7edff;
+}
+@media (max-width: 860px) {
+  .talent-banner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 18px;
+    padding: 24px 20px;
+  }
+  .talent-banner .search {
+    width: 100%;
+    max-width: none;
+  }
+  .talent-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .discover {
+    gap: 16px;
+  }
+  .talent-filters.panel {
+    position: static;
+    padding: 15px 18px;
+  }
+  .talent-filters h2,
+  .talent-filters form:not(.expanded) {
+    display: none;
+  }
+  .show-filters {
+    display: flex;
+    font-weight: 700;
+  }
+}
+@media (max-width: 560px) {
+  .post-author {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 4px 10px;
+  }
+  .post-author time {
+    grid-column: 2;
+    margin: 0;
+  }
+  .post-author .avatar {
+    height: 38px;
+    width: 38px;
+    font-size: 14px;
+  }
+  .post-project h3 {
+    font-size: 18px;
+  }
+  .post-project .between {
+    gap: 6px;
+  }
+  .project-post .btn.light {
+    padding: 0 10px;
+  }
+  .project-post .cardfoot {
+    gap: 8px;
+  }
+}
 @media (max-width: 1120px) {
   .wrap {
     width: 93%;
@@ -971,6 +1218,12 @@ blockquote {
   }
 }
 @media (max-width: 660px) {
+  .board .toolbar {
+    row-gap: 10px;
+  }
+  .board .categories {
+    margin-top: 6px;
+  }
   .cards {
     grid-template-columns: minmax(0, 1fr);
   }

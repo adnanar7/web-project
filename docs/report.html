@@ -25,7 +25,7 @@ tr:nth-child(odd){background:#f5f7fd}code{font:600 11.6px Consolas,monospace}
 .two{display:grid;grid-template-columns:1fr 200px;gap:24px;align-items:start}
 .split{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .inline{background:#f1f4fb;border-radius:10px;padding:13px 15px}.inline b{display:block;color:#1737c7;margin-bottom:5px}
-section:nth-of-type(5) td{padding:4px 7px}
+section:nth-of-type(5) td{padding:3px 7px}
 section:nth-of-type(5) h3{margin:13px 0 9px}
 section:nth-of-type(7) img{width:86%;margin:auto}
 section:nth-of-type(6) img{width:88%!important}
@@ -48,14 +48,14 @@ section:nth-of-type(6) img{width:88%!important}
 <div class="note"><b>Stack selection.</b> This implementation follows the Assignment 03 ProofOfWork design and the Express and Mongoose labs. The lab terminal handout specifies FastAPI and PostgreSQL. Those two technologies are outside this implementation.</div>
 <div class="two"><div>
 <h3>Guests and students</h3>
-<p>Visitors can search by topic or skill, compare available tasks, save up to 50 task IDs in the browser and inspect public portfolios. Registered students can claim work, submit a link and manage entry visibility.</p>
+<p>Visitors can search tasks, save up to 50 tasks and browse student projects in Discover Talent. Students can claim tasks, submit a link, edit their public headline and control portfolio visibility.</p>
 <h3>Posters</h3>
 <p>Organizations need admin verification to create and edit briefs. They can close tasks to new claims, remove unclaimed work and review submissions for their own tasks.</p>
 <h3>Administrators</h3>
 <p>Seeded admins can review accounts, grant or revoke verification, investigate reports and remove tasks. Statistics track moderation demand and approval rates.</p>
 <h3>Scope boundaries</h3>
 <p>Delivery uses links. Payments, file hosting, email, social login, chat, automated grading, plagiarism detection and native mobile clients are excluded.</p>
-</div><div><img src="screens/mobile.png"><figcaption>Figure 2. Phone view at 390 px.</figcaption></div></div>
+</div><div><img src="screens/discover-mobile.png"><figcaption>Figure 2. Discover Talent at 390 px.</figcaption></div></div>
 </section>
 <section class="compact">
 <h2>MongoDB data design</h2>
@@ -65,7 +65,7 @@ section:nth-of-type(6) img{width:88%!important}
 <g stroke="#1e45fb" fill="none" stroke-width="2"><path d="M155 39H233M392 39H473M77 71V132M566 71V132M312 71V165H155M155 58L190 95H441L473 58"/></g>
 <g font-size="14" text-anchor="middle" fill="#152259" font-weight="600"><text x="78" y="32">users</text><text x="312" y="32">tasks</text><text x="565" y="32">submissions</text><text x="78" y="158">reports</text><text x="565" y="158">portfolioentries</text></g>
 <g font-size="12" text-anchor="middle" fill="#394976"><text x="78" y="53">email · username</text><text x="312" y="53">poster · status</text><text x="565" y="53">task + student</text><text x="78" y="178">reporter · target</text><text x="565" y="178">unique submission</text><text x="194" y="30">1 to many</text><text x="432" y="30">1 to many</text><text x="41" y="108">1 to many</text><text x="610" y="107">1 to 0 or 1</text><text x="228" y="155">1 to many</text><text x="397" y="88">student · 1 to many</text></g></svg>
-<h3>01 &nbsp; users</h3><p>Strings store name, username, email, password hash, role, bio, institution and organization. Skills are an array of up to 15 strings. Boolean flags control verification and activity. A numeric session version invalidates old tokens. Unique indexes enforce one email and username per user.</p>
+<h3>01 &nbsp; users</h3><p>Strings store name, username, email, password hash, role, headline, bio, institution and organization. Skills are an array of up to 15 strings. Boolean flags control verification and activity. A numeric session version invalidates old tokens. Unique indexes enforce one email and username per user.</p>
 <h3>02 &nbsp; tasks</h3><p>Each task references a poster. Strings store title (5–100), brief (20–2,000), category and state. Skills are an array of up to eight strings. Estimated hours (1–40), capacity (1–5) and occupied slots are numbers. Deadline is a future date at creation. Indexes cover status with deadline, poster with status, and category.</p>
 <h3>03 &nbsp; submissions</h3><p>A unique student and task pair stores one claim. Status, work URL, note and feedback are strings. Dates track claim, delivery and review. Rating (1–5) and revision count (0–2) are numbers. Compound indexes support task and student queues by status.</p>
 <h3>04 &nbsp; portfolioentries</h3><p>The entry references student, poster, task and a unique submission. It copies title, category, organization, skill strings, estimated hours, rating and feedback on approval. A Boolean flag controls visibility. Indexing student and approval date supports recent-first pages.</p>
@@ -103,6 +103,7 @@ section:nth-of-type(6) img{width:88%!important}
 <tr><td><code>PATCH /:id/withdraw</code></td><td>Student owner</td><td>Withdraw an active claim and release the slot</td></tr>
 <tr><td><code>PATCH /:id/review</code></td><td>Posting owner</td><td>Approve, request changes or reject</td></tr></table>
 <h3>/portfolios</h3><table><tr><td><code>GET /entries/:id</code></td><td>Public / owner</td><td>Read a visible entry or own hidden entry</td></tr>
+<tr><td><code>GET /public/feed</code></td><td>Public</td><td>Search public projects by active students</td></tr>
 <tr><td><code>PATCH /entries/:id/visibility</code></td><td>Student owner</td><td>Update the isPublic flag</td></tr>
 <tr><td><code>GET /:username</code></td><td>Public / owner</td><td>Read profile, visible entries and summaries</td></tr></table>
 <h3>/reports</h3><table><tr><td><code>POST /</code></td><td>Signed in</td><td>Report one other user or one task</td></tr>
@@ -137,7 +138,7 @@ section:nth-of-type(6) img{width:88%!important}
 <p>The API checks that the caller owns the task and the submission is awaiting review. It writes the approved state and snapshot inside a single MongoDB transaction. If either write fails, neither change commits. The submission reference is unique.</p>
 <h3>Visibility and sharing</h3>
 <p>Portfolio owners can hide or restore an entry. The public route and individual entry URL both respect visibility. Owners can see their hidden entries, including them in their private totals. A guest requesting a hidden entry receives 404.</p>
-<div class="note"><b>Example.</b> In Figure 6, the portfolio shows three tasks estimated at six, five and eight hours. The total is 19 hours. The ratings of four, five and five average to 4.67. The hours come from posted estimates.</div>
+<div class="note"><b>Discover Talent</b> lets recruiters search by name, username, headline, skill, project or organization. The feed joins public entries to active students before pagination. Hidden entries, submission links and private notes stay out of the results.</div>
 </section>
 <section class="compact">
 <h2>Moderation and verification</h2>

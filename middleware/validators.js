@@ -32,6 +32,7 @@ export const profile = z
   .strictObject({
     name,
     bio: z.string().max(300),
+    headline: z.string().trim().max(100),
     skills: tags(15),
     institution: z.string().max(80),
     organization: org,

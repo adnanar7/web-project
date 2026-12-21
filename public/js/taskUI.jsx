@@ -111,7 +111,7 @@ export function Board({ bookmarks = false }) {
     set(next)
   }
   const query = new URLSearchParams(params)
-  query.set('limit', 9)
+  query.set('limit', 12)
   if (bookmarks && saved.length) query.set('ids', saved.join(','))
   const none = bookmarks && !saved.length
   const data = useData(none ? null : getTasks, query.toString())
@@ -173,22 +173,22 @@ export function Board({ bookmarks = false }) {
               <ChevronDown />
             </div>
           </div>
-        </div>
-        <div className="categories">
-          {['', ...categories].map((key, i) => {
-            const Icon = icons[i]
-            return (
-              <button
-                key={key}
-                className={category === key ? 'active' : ''}
-                aria-pressed={category === key}
-                onClick={() => applySearchFilter({ category: key })}
-              >
-                <Icon />
-                {label(key) || 'All tasks'}
-              </button>
-            )
-          })}
+          <div className="categories">
+            {['', ...categories].map((key, i) => {
+              const Icon = icons[i]
+              return (
+                <button
+                  key={key}
+                  className={category === key ? 'active' : ''}
+                  aria-pressed={category === key}
+                  onClick={() => applySearchFilter({ category: key })}
+                >
+                  <Icon />
+                  {label(key) || 'All tasks'}
+                </button>
+              )
+            })}
+          </div>
         </div>
         {(search || count > 0) && (
           <div className="row mb-5">

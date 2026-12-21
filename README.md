@@ -51,6 +51,16 @@ All seeded accounts use the local demo password **Proof123!**. The application a
 
 Saved task IDs are stored per browser, independent of login. Only open tasks are shown in Saved. Work links stay between the student, poster and authorized admins. Portfolios display snapshots of approved work and the poster’s assessment. Hours come from task estimates.
 
+## Discover Talent
+
+Open [Discover Talent](http://localhost:5000/discover) without signing in. Each post represents one public, approved project. Click the name or username to open the student's portfolio. **View project** shows the approval and the task brief when available. Submission links and notes stay private.
+
+Search by name, username, headline, project, organization or skill. Use `@student` for an exact username match. Click a skill tag to filter by that skill, or combine category, skill and minimum rating in the filter panel. Sort by most recent or highest rated. The URL keeps the search and filters when you share it.
+
+Students can set or clear an optional public headline of up to 100 characters under **My profile**. Existing accounts can leave it blank. Hiding a portfolio entry removes it from the feed on the next request. Inactive students are excluded.
+
+![Discover Talent](docs/screens/discover.png)
+
 ## Configuration
 
 Copy `.env.example` to `.env` to override defaults. Keep credentials out of Git.
@@ -69,7 +79,7 @@ This is a local course demo. For an external deployment configure secrets, HTTPS
 
 - `public/index.html` loads `public/js/index.jsx`. Vite treats `public/` as the React source root. The compiled site is in `dist/`.
 - `public/js/` pairs React screens with service files. For example, `taskUI.jsx` displays the board and `taskService.js` sends requests through `api.js`. Styles and artwork live in `public/css/` and `public/images/`.
-- `app.js` mounts seven resource routers at `/api/v1`. The 34 endpoints and their permissions are listed on pages 4–5 of the PDF.
+- `app.js` mounts seven resource routers at `/api/v1`. The 35 endpoints and their permissions are listed on pages 4–5 of the PDF.
 - `middleware/` handles JWTs, roles, validation, request limits, sanitization, errors and pagination.
 - `controllers/` contains named request handlers such as `loginUser` and `claimTask`. Each route imports its controller directly. `models/` defines five indexed Mongoose schemas.
 - `db/db.js` opens a shared MongoDB connection. `seed/` contains the demonstration data.
@@ -82,6 +92,6 @@ npm run test:browser
 npm run report
 ```
 
-The API tests and browser workflow each start a fresh, temporary database independent of MONGO_URI. The browser test builds the SPA, uses port 5187 and refreshes the seven PNGs in `docs/screens`. The last command checks image loading and footer clearance and prints `docs/report.html` to PDF. These last two commands use installed Chrome via Playwright. Set BROWSER to msedge for an installed Edge channel.
+The API tests and browser workflow each start a fresh, temporary database independent of MONGO_URI. The browser test builds the SPA, uses port 5187 and refreshes the screenshots in `docs/screens`. The last command checks image loading and footer clearance and prints `docs/report.html` to PDF. These last two commands use installed Chrome via Playwright. Set BROWSER to msedge for an installed Edge channel.
 
 The report uses the section from Assignment 03. Add the actual team names and registration numbers to the team element in `docs/report.html` before regenerating the PDF if required. The course also asks each student to demonstrate their own frontend and backend contributions during the viva.

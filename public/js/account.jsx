@@ -53,6 +53,15 @@ export function Settings() {
               maxLength={80}
             />
           )}
+          {me.role === 'student' && (
+            <Field
+              label="Professional headline (public)"
+              name="headline"
+              defaultValue={me.headline || ''}
+              placeholder="Frontend developer | React & JavaScript"
+              maxLength={100}
+            />
+          )}
           <Field label="Bio" name="bio" as="textarea" maxLength={300} defaultValue={me.bio} />
           <Field
             label="Skills (up to 15, comma separated)"
@@ -106,7 +115,8 @@ export function Identity({ user }) {
       <div className="row">
         <span className="avatar large">{user.name[0]}</span>
         <div>
-          <h2>{user.organization || user.name}</h2>
+          <h2>{user.role === 'poster' ? user.organization : user.name}</h2>
+          {user.headline && <strong>{user.headline}</strong>}
           <p>
             @{user.username} · {user.institution || label(user.role)}{' '}
             {user.isVerified && ' · Verified'}
